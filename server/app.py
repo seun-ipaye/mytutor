@@ -11,6 +11,7 @@ load_dotenv()
 
 import budget  # noqa: E402
 from llm import LLMError  # noqa: E402
+from stt import STTError, transcribe  # noqa: E402
 from tts import TTSError, synthesize  # noqa: E402
 from tutor import aside, continuation, lesson  # noqa: E402
 
@@ -34,6 +35,23 @@ async def tts(req: TTSRequest):
         return await synthesize(req.text)
     except TTSError as e:
         print(f"[tts] {e}", flush=True)
+        raise HTTPException(503, str(e))
+
+
+class STTRequest(BaseModel):
+    audio_b64: str
+    mime: str = "audio/webm"
+
+
+@api.post("/stt")
+async def stt(req: STTRequest):
+    """A recorded clip of the student talking -> text."""
+    try:
+        text = await transcribe(req.audio_b64, req.mime)
+        print(f"[stt] {text!r}", flush=True)
+        return {"text": text}
+    except STTError as e:
+        print(f"[stt] {e}", flush=True)
         raise HTTPException(503, str(e))
 
 

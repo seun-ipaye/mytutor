@@ -45,3 +45,4 @@ header { gap: 16px; }
 .heard span { display: block; font-size: 11px; text-transform: uppercase; letter-spacing: .08em; color: #8a8478; margin-bottom: 2px; }
 .hand.muted { fill: #8a8478; }
 .hand.code { font-family: "Patrick Hand", "Caveat", cursive; font-weight: 400; }
+.heard .meter { display: block; height: 8px; width: 180px; border-radius: 4px; background: #c8432b; transform-origin: left; transition: transform 60ms linear; }

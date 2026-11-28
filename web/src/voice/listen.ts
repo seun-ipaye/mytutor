@@ -1,78 +1,105 @@
 /**
- * Speech-to-text. Uses the browser's recognizer (Chrome/Safari): free, streams partial results.
- * Kept behind this small interface so Meta Voice Transcribe (realtime PCM over WebSocket) can replace it later.
+ * Speech-to-text by recording: the mic records a clip while you talk, then the backend transcribes it
+ * (ElevenLabs Scribe). Works in every browser, unlike the built-in recognizer.
  */
-type Rec = {
-  continuous: boolean; interimResults: boolean; lang: string;
-  start(): void; stop(): void; abort(): void;
-  onresult: ((e: { resultIndex: number; results: ArrayLike<{ isFinal: boolean; 0: { transcript: string } }> }) => void) | null;
-  onend: (() => void) | null;
-  onerror: ((e: { error: string }) => void) | null;
-};
+const API = import.meta.env.VITE_API_URL ?? "http://localhost:8000";
 
-const Ctor = (window as unknown as { SpeechRecognition?: new () => Rec; webkitSpeechRecognition?: new () => Rec })
-  .SpeechRecognition ?? (window as unknown as { webkitSpeechRecognition?: new () => Rec }).webkitSpeechRecognition;
+export const canListen = typeof navigator !== "undefined" && !!navigator.mediaDevices?.getUserMedia && typeof MediaRecorder !== "undefined";
 
-export const canListen = !!Ctor;
+const MIME = ["audio/webm;codecs=opus", "audio/webm", "audio/mp4", "audio/ogg"].find(
+  (m) => typeof MediaRecorder !== "undefined" && MediaRecorder.isTypeSupported?.(m),
+) ?? "";
 
 export class Listener {
-  private rec: Rec | null = null;
-  private finalText = "";
-  private interim = "";
-  private ended: (() => void) | null = null;
+  private stream: MediaStream | null = null;
+  private rec: MediaRecorder | null = null;
+  private chunks: Blob[] = [];
+  private analyser: AnalyserNode | null = null;
+  private raf = 0;
 
-  constructor(private onPartial: (text: string) => void, private onError: (msg: string) => void) {}
+  /** onLevel: 0..1 mic loudness while recording, for the meter. */
+  constructor(private onLevel: (v: number) => void, private onError: (msg: string) => void) {}
 
   get active() {
-    return !!this.rec;
+    return this.rec?.state === "recording";
   }
 
-  start() {
-    if (!Ctor || this.rec) return;
-    const rec = new Ctor();
-    rec.continuous = true;
-    rec.interimResults = true;
-    rec.lang = "en-US";
-    this.finalText = this.interim = "";
-    rec.onresult = (e) => {
-      this.interim = "";
-      for (let i = e.resultIndex; i < e.results.length; i++) {
-        const r = e.results[i];
-        if (r.isFinal) this.finalText += r[0].transcript;
-        else this.interim += r[0].transcript;
-      }
-      this.onPartial(this.text());
-    };
-    rec.onerror = (e) => {
-      if (e.error !== "aborted" && e.error !== "no-speech") this.onError(`Mic: ${e.error}`);
-    };
-    rec.onend = () => {
-      this.rec = null;
-      this.ended?.();
-      this.ended = null;
-    };
+  async start() {
+    if (this.active) return;
+    try {
+      this.stream ??= await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } });
+    } catch (e) {
+      this.onError(`Microphone blocked: ${(e as Error).message}. Allow mic access for this site in your browser settings.`);
+      return;
+    }
+    this.chunks = [];
+    const rec = new MediaRecorder(this.stream, MIME ? { mimeType: MIME } : undefined);
+    rec.ondataavailable = (e) => e.data.size && this.chunks.push(e.data);
+    rec.start(250);
     this.rec = rec;
-    rec.start();
+    this.meter();
   }
 
-  /** Stop listening and resolve with everything heard (final + any trailing partial). */
-  stop(): Promise<string> {
+  /** Stop recording and return the transcript ("" if nothing usable was said). */
+  async stop(): Promise<string> {
     const rec = this.rec;
-    if (!rec) return Promise.resolve(this.text());
-    return new Promise((resolve) => {
-      const timeout = setTimeout(() => { this.ended = null; this.rec = null; resolve(this.text()); }, 1200);
-      this.ended = () => { clearTimeout(timeout); resolve(this.text()); };
+    this.rec = null;
+    cancelAnimationFrame(this.raf);
+    this.onLevel(0);
+    if (!rec || rec.state === "inactive") return "";
+    await new Promise<void>((resolve) => {
+      rec.onstop = () => resolve();
       rec.stop();
     });
+    const blob = new Blob(this.chunks, { type: rec.mimeType || MIME || "audio/webm" });
+    if (blob.size < 2000) return ""; // just a click
+    try {
+      const r = await fetch(`${API}/stt`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ audio_b64: await toBase64(blob), mime: blob.type }),
+      });
+      if (!r.ok) throw new Error(await r.text());
+      return ((await r.json()).text ?? "").trim();
+    } catch (e) {
+      this.onError(`Couldn't transcribe: ${(e as Error).message.slice(0, 200)}`);
+      return "";
+    }
   }
 
   cancel() {
-    this.ended = null;
-    this.rec?.abort();
+    cancelAnimationFrame(this.raf);
+    this.onLevel(0);
+    if (this.rec && this.rec.state !== "inactive") this.rec.stop();
     this.rec = null;
   }
 
-  private text() {
-    return (this.finalText + " " + this.interim).replace(/\s+/g, " ").trim();
+  private meter() {
+    if (!this.stream) return;
+    if (!this.analyser) {
+      const ctx = new AudioContext();
+      this.analyser = ctx.createAnalyser();
+      this.analyser.fftSize = 512;
+      ctx.createMediaStreamSource(this.stream).connect(this.analyser);
+    }
+    const buf = new Uint8Array(this.analyser.fftSize);
+    const tick = () => {
+      if (!this.active || !this.analyser) return;
+      this.analyser.getByteTimeDomainData(buf);
+      let peak = 0;
+      for (const v of buf) peak = Math.max(peak, Math.abs(v - 128));
+      this.onLevel(Math.min(1, peak / 64));
+      this.raf = requestAnimationFrame(tick);
+    };
+    tick();
   }
+}
+
+function toBase64(blob: Blob): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const r = new FileReader();
+    r.onload = () => resolve(String(r.result).split(",")[1] ?? "");
+    r.onerror = () => reject(r.error);
+    r.readAsDataURL(blob);
+  });
 }

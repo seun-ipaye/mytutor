@@ -21,9 +21,11 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [engine, setEngine] = useState<Engine | null>(null);
   const player = useRef<LessonPlayer | null>(null);
-  const [heard, setHeard] = useState<string | null>(null); // live transcript while talking
+  // talk state: null = idle, "recording", "transcribing", or the transcript itself (shown briefly)
+  const [heard, setHeard] = useState<string | null>(null);
+  const [level, setLevel] = useState(0);
   const listener = useRef<Listener | null>(null);
-  listener.current ??= new Listener(setHeard, setError);
+  listener.current ??= new Listener(setLevel, setError);
 
   // every request gets a stream id; replies from superseded requests are ignored
   const sid = useRef(0);
@@ -82,40 +84,52 @@ export default function App() {
     setQuestion("");
   }
 
-  // Talk: hold (Space or the button) to speak, or quick-click the button to toggle listening on/off.
-  // Talking pauses the tutor; commit 8 turns this into a real interruption with context.
-  const talk = useRef({ pausedByMic: false, pressedAt: 0, latched: false });
+  // Talk: hold Space or the button while speaking, or click once to start and once more to send.
+  // Talking pauses the tutor; what you said becomes a question (an interruption if a lesson is going).
+  const talk = useRef({ on: false, pausedByMic: false, pressedAt: 0, latched: false });
 
-  function startTalking() {
-    if (!canListen || listener.current?.active) return;
+  async function startTalking() {
+    if (!canListen || talk.current.on) return;
     unlockAudio();
+    setError(null);
+    talk.current.on = true;
     const playing = p?.state === "playing";
     talk.current.pausedByMic = playing;
     if (playing) p?.pause();
-    setHeard("");
-    listener.current?.start();
+    setHeard("recording");
+    await listener.current?.start();
+    if (!listener.current?.active) { // mic refused
+      talk.current.on = false;
+      setHeard(null);
+    }
   }
 
   async function stopTalking() {
-    if (!listener.current?.active) return;
-    const text = await listener.current.stop();
-    setHeard(null);
+    if (!talk.current.on) return;
+    talk.current.on = false;
     talk.current.latched = false;
+    setHeard("transcribing");
+    const text = await listener.current!.stop();
     if (text) {
+      setHeard(text);
+      setTimeout(() => setHeard((h) => (h === text ? null : h)), 2500);
       setQuestion(text);
       handle(text);
-    } else if (talk.current.pausedByMic) p?.play(); // said nothing: carry on, but only if *we* paused it
+    } else {
+      setHeard(null);
+      if (talk.current.pausedByMic) p?.play(); // said nothing: carry on, but only if *we* paused it
+    }
     talk.current.pausedByMic = false;
   }
 
-  // button: press starts listening; release stops it, unless it was a quick click (then it latches until the next click)
+  // button: press starts; release sends — unless it was a quick click, then it stays on until the next click
   function micDown() {
-    if (talk.current.latched) return void stopTalking();
+    if (talk.current.on && talk.current.latched) return void stopTalking();
     talk.current.pressedAt = performance.now();
     startTalking();
   }
   function micUp() {
-    if (!listener.current?.active || talk.current.latched) return;
+    if (!talk.current.on || talk.current.latched) return;
     if (performance.now() - talk.current.pressedAt < 350) talk.current.latched = true;
     else stopTalking();
   }
@@ -160,10 +174,10 @@ export default function App() {
         <form className="ask" onSubmit={(e) => (e.preventDefault(), handle(question))}>
           <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask anything about linked lists…" />
           <button type="submit" disabled={status !== "open"}>{p?.hasLesson && head.status !== "idle" ? "Interrupt" : "Ask"}</button>
-          <button type="button" className={`mic ${heard !== null ? "on" : ""}`} disabled={!canListen}
-            title={canListen ? "Hold to talk (or hold Space)" : "Speech recognition needs Chrome or Safari"}
+          <button type="button" className={`mic ${heard === "recording" ? "on" : ""}`} disabled={!canListen}
+            title={canListen ? "Hold to talk (or hold Space), or click to start and click again to send" : "This browser cannot record audio"}
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); micDown(); }} onPointerUp={micUp}>
-            {heard !== null ? (talk.current.latched ? "Click to send" : "Listening…") : "Hold to talk"}
+            {heard === "recording" ? (talk.current.latched ? "Click to send" : "Release to send") : heard === "transcribing" ? "…" : "Hold to talk"}
           </button>
         </form>
         <div className="controls">
@@ -182,7 +196,14 @@ export default function App() {
       <main className="board">
         <Board scene={scene} />
         <Caption p={head} />
-        {heard !== null && <div className="heard"><span>you</span>{heard || "…"}</div>}
+        {heard !== null && (
+          <div className="heard">
+            <span>you</span>
+            {heard === "recording" ? (
+              <i className="meter" style={{ transform: `scaleX(${0.08 + level * 0.92})` }} />
+            ) : heard === "transcribing" ? "…" : heard}
+          </div>
+        )}
       </main>
     </div>
   );
