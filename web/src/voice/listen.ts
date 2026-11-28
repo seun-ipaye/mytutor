@@ -60,15 +60,23 @@ class LiveTurn {
 /** Mic samples at the device rate -> 16 kHz PCM16, sent in ~100 ms frames. */
 class Pcm16 {
   private out: number[] = [];
-  private pos = 0;
+  private acc = 0; // running sum of input samples for the current output sample
+  private n = 0; // how many input samples are in it
+  private due = 0; // input samples per output sample still owed
   constructor(private inRate: number, private emit: (b: ArrayBuffer) => void) {}
+  /** Averages each window of input samples into one output sample: a box low-pass, so downsampling doesn't alias. */
   push(f: Float32Array) {
     const step = this.inRate / RATE;
-    for (; this.pos < f.length; this.pos += step) {
-      const v = Math.max(-1, Math.min(1, f[Math.floor(this.pos)]));
-      this.out.push(v < 0 ? v * 0x8000 : v * 0x7fff);
+    for (const x of f) {
+      if (this.due <= 0) this.due += step;
+      this.acc += x;
+      this.n++;
+      if (--this.due <= 0) {
+        const v = Math.max(-1, Math.min(1, this.acc / this.n));
+        this.out.push(v < 0 ? v * 0x8000 : v * 0x7fff);
+        this.acc = this.n = 0;
+      }
     }
-    this.pos -= f.length;
     if (this.out.length >= RATE / 10) this.flush();
   }
   flush() {

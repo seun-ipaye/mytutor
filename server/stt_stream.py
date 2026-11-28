@@ -8,12 +8,20 @@ import asyncio
 import base64
 import json
 import os
+from urllib.parse import urlencode
 
 from fastapi import WebSocket, WebSocketDisconnect
 from websockets.asyncio.client import connect
 
 URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime"
 RATE = 16000
+# Words Scribe should favour, so "stacks" isn't heard as something else. (Commit 13 will pull these from the topic dictionary.)
+KEYTERMS = [
+    "data structure", "algorithm", "array", "linked list", "node", "pointer", "stack", "push", "pop", "queue",
+    "enqueue", "dequeue", "hash table", "hash map", "tree", "binary tree", "binary search tree", "BST", "heap",
+    "trie", "graph", "BFS", "DFS", "Dijkstra", "recursion", "big O", "binary search", "sorting", "merge sort",
+    "quicksort", "dynamic programming", "two pointers", "sliding window",
+]
 ERRORS = {
     "error", "auth_error", "quota_exceeded", "commit_throttled", "unaccepted_terms", "rate_limited", "queue_overflow",
     "resource_exhausted", "session_time_limit_exceeded", "input_error", "invalid_request", "chunk_size_exceeded",
@@ -37,7 +45,9 @@ async def relay(ws: WebSocket):
         await ws.send_json({"type": "error", "message": "ELEVENLABS_API_KEY not set"})
         return await ws.close()
     model = os.getenv("STT_REALTIME_MODEL", "scribe_v2_realtime")
-    url = f"{URL}?model_id={model}&audio_format=pcm_{RATE}&language_code=en&commit_strategy=manual"
+    params = [("model_id", model), ("audio_format", f"pcm_{RATE}"), ("language_code", "en"), ("commit_strategy", "manual")]
+    params += [("keyterms", k) for k in KEYTERMS]
+    url = f"{URL}?{urlencode(params)}"
 
     committed: list[str] = []
     partial = ""
