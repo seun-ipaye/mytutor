@@ -46,3 +46,5 @@ header { gap: 16px; }
 .hand.muted { fill: #8a8478; }
 .hand.code { font-family: "Patrick Hand", "Caveat", cursive; font-weight: 400; }
 .heard .meter { display: block; height: 8px; width: 180px; border-radius: 4px; background: #c8432b; transform-origin: left; transition: transform 60ms linear; }
+
+.heard .partial { font-style: normal; opacity: 0.7; }

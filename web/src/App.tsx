@@ -24,8 +24,9 @@ export default function App() {
   // talk state: null = idle, "recording", "transcribing", or the transcript itself (shown briefly)
   const [heard, setHeard] = useState<string | null>(null);
   const [level, setLevel] = useState(0);
+  const [partial, setPartial] = useState(""); // live transcript while you talk
   const listener = useRef<Listener | null>(null);
-  listener.current ??= new Listener(setLevel, setError);
+  listener.current ??= new Listener(setLevel, setError, setPartial);
 
   // every request gets a stream id; replies from superseded requests are ignored
   const sid = useRef(0);
@@ -93,6 +94,7 @@ export default function App() {
     unlockAudio();
     setError(null);
     talk.current.on = true;
+    setPartial("");
     const playing = p?.state === "playing";
     talk.current.pausedByMic = playing;
     if (playing) p?.pause();
@@ -173,7 +175,7 @@ export default function App() {
         <span className="logo">mytutor</span>
         <form className="ask" onSubmit={(e) => (e.preventDefault(), handle(question))}>
           <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask anything about linked lists…" />
-          <button type="submit" disabled={status !== "open"}>{p?.hasLesson && head.status !== "idle" ? "Interrupt" : "Ask"}</button>
+          <button type="submit" disabled={status !== "open"} title={p?.hasLesson && head.status !== "idle" ? "Interrupts the lesson" : "Starts a lesson"}>Send</button>
           <button type="button" className={`mic ${heard === "recording" ? "on" : ""}`} disabled={!canListen}
             title={canListen ? "Hold to talk (or hold Space), or click to start and click again to send" : "This browser cannot record audio"}
             onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); micDown(); }} onPointerUp={micUp}>
@@ -199,9 +201,10 @@ export default function App() {
         {heard !== null && (
           <div className="heard">
             <span>you</span>
-            {heard === "recording" ? (
-              <i className="meter" style={{ transform: `scaleX(${0.08 + level * 0.92})` }} />
-            ) : heard === "transcribing" ? "…" : heard}
+            {heard === "recording" || heard === "transcribing" ? (
+              partial ? <em className="partial">{partial}</em>
+                : heard === "recording" ? <i className="meter" style={{ transform: `scaleX(${0.08 + level * 0.92})` }} /> : "…"
+            ) : heard}
           </div>
         )}
       </main>

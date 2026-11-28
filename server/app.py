@@ -12,6 +12,7 @@ load_dotenv()
 import budget  # noqa: E402
 from llm import LLMError  # noqa: E402
 from stt import STTError, transcribe  # noqa: E402
+from stt_stream import relay  # noqa: E402
 from tts import TTSError, synthesize  # noqa: E402
 from tutor import aside, continuation, lesson  # noqa: E402
 
@@ -53,6 +54,12 @@ async def stt(req: STTRequest):
     except STTError as e:
         print(f"[stt] {e}", flush=True)
         raise HTTPException(503, str(e))
+
+
+@api.websocket("/stt-live")
+async def stt_live(ws: WebSocket):
+    """Live transcription while the student talks (see stt_stream.py)."""
+    await relay(ws)
 
 
 @api.websocket("/ws")
