@@ -1,6 +1,7 @@
 """Turns a question into a streamed lesson: beats of speech with inline board ops."""
 import json
 import os
+import random
 import re
 import time
 from pathlib import Path
@@ -135,12 +136,47 @@ async def _objects(messages: list[dict], log_name: str = "last_lesson.txt") -> A
               f"done {total:.2f}s · {rate:.0f} chars/s", flush=True)
 
 
-async def lesson(question: str) -> AsyncIterator[list]:
-    """A fresh lesson, beat by beat."""
+# Variety. Left alone, Ember gives near-identical lessons for the same question (temperature barely changes that,
+# probed 2026-11-28), so each lesson gets a randomly chosen angle: how it opens, where analogies come from, the values.
+HOOKS = [
+    "Open with a quick real-world analogy, then get to the drawing fast.",
+    "Open by asking the student a question they can picture, then answer it on the board.",
+    "Open with a concrete problem this solves, the pain first, then the structure as the fix.",
+    "Open by drawing right away and naming things as they appear, with no analogy at first.",
+    "Open with a tiny story or scenario, two sentences at most, then draw.",
+    "Open with a common mistake or myth about it, and set it straight on the board.",
+    "Open with where the student has already met this without knowing it, then draw it.",
+]
+DOMAINS = [
+    "trains and stations", "music playlists", "cooking and kitchens", "sports", "video games", "a city's buses",
+    "a library", "group chats", "a theme park queue", "a hospital", "a factory line", "a family tree",
+    "a road trip", "an office building", "a card game", "a school timetable", "a delivery driver's route",
+]
+VOICES = [
+    "Speak with playful energy.", "Speak calm and precise.", "Speak like you're sketching for a friend over coffee.",
+    "Speak with a little dry humour.", "Speak with curiosity, like you're working it out together.",
+]
+
+
+def angle() -> str:
+    vals = random.sample(range(1, 40), 6)
+    return (f"This time: {random.choice(HOOKS)} If you use an analogy, take it from {random.choice(DOMAINS)}. "
+            f"{random.choice(VOICES)} For example values, use numbers like {', '.join(map(str, vals))}. "
+            "Don't open with \"forget\", \"imagine\", or \"okay so\". Make it feel like a new take, not a repeat.")
+
+
+async def lesson(question: str, predrawn: str = "") -> AsyncIterator[list]:
+    """A fresh lesson, beat by beat. predrawn: what the browser already drew from the question (see predraw.ts)."""
     skeleton = skeleton_for(question)
     user = f"Student asks: {question}"
+    if predrawn:
+        user += f"\n\n{predrawn[:400]} Your first beat should get straight into it."
     if skeleton:
-        user += f"\n\nTeaching notes for this topic (follow the beats, pre-empt one misconception):\n{skeleton}"
+        user += ("\n\nTeaching notes for this topic. These are the ideas to cover, not a script: use your own hook, "
+                 "your own words and examples, and reorder the middle freely. Pre-empt one misconception.\n" + skeleton)
+    a = angle()
+    print(f"[tutor] angle: {a[:140]}", flush=True)
+    user += f"\n\n{a}"
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
     async for obj in _objects(messages):
         for beat in beats_in(obj):

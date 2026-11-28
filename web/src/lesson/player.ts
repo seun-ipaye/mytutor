@@ -41,12 +41,13 @@ export class LessonPlayer {
     this.emit();
   }
 
-  /** Replace the lesson. streaming=true means more beats will arrive via push(). */
-  load(script: Beat[], streaming = false) {
+  /** Replace the lesson. streaming=true means more beats will arrive via push(). keepBoard: don't wipe what's drawn
+   * (the pre-drawn opening for this question is already on it). */
+  load(script: Beat[], streaming = false, keepBoard = false) {
     this.halt();
     this.beats = script.map(compile);
     this.streamDone = !streaming;
-    this.reset();
+    this.reset(keepBoard);
   }
 
   push(beat: Beat) {
@@ -170,11 +171,11 @@ export class LessonPlayer {
     this.speech?.stop();
   }
 
-  private reset() {
+  private reset(keepBoard = false) {
     this.held = null;
     Object.assign(this, { beat: 0, char: 0, busyUntil: 0, status: "idle" as Status });
     this.fired.clear();
-    this.onReset();
+    if (!keepBoard) this.onReset();
     this.emit();
   }
 

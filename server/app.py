@@ -66,7 +66,7 @@ async def stt_live(ws: WebSocket):
 async def session(ws: WebSocket):
     """
     One tutoring session. Every client request carries a stream id (sid); replies echo it so the client can ignore stale ones.
-      {"type":"ask", sid, question}                         -> beat* , done
+      {"type":"ask", sid, question, predrawn?}                       -> beat* , done
       {"type":"interrupt", sid, question, topic, said, upcoming, board}
                                                             -> beat* , then{resume|replan, bridge} , [beat* if replan] , done
       {"type":"cancel"}
@@ -96,10 +96,10 @@ async def session(ws: WebSocket):
                 await send(sid, type="error", message="The model replied but no beats could be read — see server/.cache/")
             await send(sid, type="done", beats=n)
 
-    async def run_lesson(sid, question: str):
+    async def run_lesson(sid, question: str, predrawn: str = ""):
         async def body():
             n = 0
-            async for beat in lesson(question):
+            async for beat in lesson(question, predrawn):
                 n += 1
                 await send(sid, type="beat", beat=beat)
             return n
@@ -135,7 +135,7 @@ async def session(ws: WebSocket):
             if kind in ("ask", "interrupt", "cancel") and task and not task.done():
                 task.cancel()  # a new request always supersedes the old stream
             if kind == "ask" and msg.get("question", "").strip():
-                task = asyncio.create_task(run_lesson(sid, msg["question"].strip()))
+                task = asyncio.create_task(run_lesson(sid, msg["question"].strip(), str(msg.get("predrawn") or "")))
             elif kind == "interrupt" and msg.get("question", "").strip():
                 task = asyncio.create_task(run_interrupt(sid, msg))
     except WebSocketDisconnect:

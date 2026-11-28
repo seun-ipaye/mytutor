@@ -9,14 +9,14 @@ import { kitsDemo, treeDemo } from "./lesson/kitsDemo";
 import { describeScene } from "./lesson/describe";
 import { Caption } from "./lesson/Caption";
 import { useSession } from "./useSession";
-import { prepare, setEngineListener, unlockAudio, type Engine } from "./voice";
+import { setEngineListener, unlockAudio, type Engine } from "./voice";
 import { canListen, Listener } from "./voice/listen";
 import * as timing from "./dev/timing";
+import { matchTopic } from "./lesson/topics";
+import { Predraw } from "./lesson/predraw";
 import { Timings } from "./dev/Timings";
 
 const DEV = new URLSearchParams(location.search).has("dev");
-
-const FILLERS = ["Mm, good question.", "Oh — okay, hold on.", "Ooh, okay. Look here.", "Right, let me show you."];
 
 export default function App() {
   const [scene, setScene] = useState<Scene>(emptyScene);
@@ -30,7 +30,9 @@ export default function App() {
   const [level, setLevel] = useState(0);
   const [partial, setPartial] = useState(""); // live transcript while you talk
   const listener = useRef<Listener | null>(null);
-  listener.current ??= new Listener(setLevel, setError, setPartial);
+  const onPartial = useRef<(t: string) => void>(() => {});
+  listener.current ??= new Listener(setLevel, setError, (t) => onPartial.current(t));
+  const pre = useRef(new Predraw());
 
   // every request gets a stream id; replies from superseded requests are ignored
   const sid = useRef(0);
@@ -41,7 +43,7 @@ export default function App() {
   const { status, send } = useSession((msg) => {
     const p = player.current;
     if (msg.sid !== undefined && msg.sid !== sid.current) return;
-    if (msg.type === "beat") { timing.mark("beat"); p?.push(msg.beat as Beat); }
+    if (msg.type === "beat") { timing.mark("beat"); p?.push(pre.current.fix(msg.beat as Beat)); }
     else if (msg.type === "then") msg.then === "replan" ? p?.dropHeld() : p?.resume(String(msg.bridge ?? ""));
     else if (msg.type === "done") p?.finish();
     else if (msg.type === "error") setError(String(msg.message));
@@ -52,7 +54,7 @@ export default function App() {
       (op) => { timing.markAfter("ink", "beat"); setScene((s) => apply(s, op)); },
       () => setScene(emptyScene),
       setHead,
-      (text) => { timing.mark("sound"); if (!FILLERS.includes(text)) timing.mark("answer"); },
+      () => { timing.mark("sound"); timing.mark("answer"); },
     );
     player.current = p;
     setEngineListener(setEngine);
@@ -60,6 +62,23 @@ export default function App() {
   }, []);
 
   const p = player.current;
+  const lessonGoing = () => !!(p?.hasLesson && p.state !== "idle");
+
+  /**
+   * Draw before speaking: as soon as the (partial) question names a topic, put its opening shape on the board.
+   * Only for fresh questions — mid-lesson, the board belongs to the lesson. partial=false is the final text:
+   * if it no longer matches what was drawn, the drawing is wiped (or swapped for the right topic).
+   */
+  function predraw(text: string, partial: boolean) {
+    if (lessonGoing()) return;
+    const t = matchTopic(text, partial);
+    const cur = pre.current.topic;
+    if (t?.id === cur?.id) return;
+    if (!t && partial) return; // not sure yet: keep listening
+    pre.current.set(t);
+    setScene(t ? t.opening.reduce(apply, emptyScene) : emptyScene);
+  }
+  onPartial.current = (t) => { setPartial(t); predraw(t, true); };
 
   function ask(q = question) {
     if (!q.trim() || status !== "open") return;
@@ -67,9 +86,12 @@ export default function App() {
     setError(null);
     topic.current = q;
     timing.setQuestion(q, "ask");
-    p?.load([], true);
+    predraw(q, false);
+    const drawn = !!pre.current.topic;
+    if (drawn) timing.mark("ink"); // the opening is on the board already
+    p?.load([], true, drawn);
     p?.play(); // sits in "waiting" until the first beat arrives
-    send({ type: "ask", sid: ++sid.current, question: q });
+    send({ type: "ask", sid: ++sid.current, question: q, predrawn: pre.current.note() });
   }
 
   /** Mid-lesson question: stop, acknowledge instantly, answer on the current board, then resume or replan. */
@@ -78,19 +100,21 @@ export default function App() {
     unlockAudio();
     setError(null);
     timing.setQuestion(q, "interrupt");
+    pre.current.set(null);
     const { said, upcoming } = p.transcript();
-    p.interrupt(FILLERS[Math.floor(Math.random() * FILLERS.length)]);
+    p.interrupt();
     send({ type: "interrupt", sid: ++sid.current, question: q, topic: topic.current, said, upcoming, board: describeScene(sceneRef.current) });
   }
 
   /** A question goes to the current lesson if there is one, otherwise it starts a lesson. */
   function handle(q: string) {
-    if (p?.hasLesson && p.state !== "idle") interrupt(q);
+    if (lessonGoing()) interrupt(q);
     else ask(q);
   }
 
   function newTopic() {
     timing.cancelTurn();
+    pre.current.set(null);
     send({ type: "cancel" });
     sid.current++;
     p?.load([]);
@@ -134,6 +158,7 @@ export default function App() {
     } else {
       setHeard(null);
       timing.cancelTurn();
+      if (pre.current.topic && !lessonGoing()) { pre.current.set(null); setScene(emptyScene); } // said nothing usable
       if (talk.current.pausedByMic) p?.play(); // said nothing: carry on, but only if *we* paused it
     }
     talk.current.pausedByMic = false;
@@ -153,6 +178,7 @@ export default function App() {
 
   function scripted(lesson = linkedListLesson, name = "linked lists") {
     timing.cancelTurn();
+    pre.current.set(null);
     unlockAudio();
     setError(null);
     send({ type: "cancel" });
@@ -164,7 +190,6 @@ export default function App() {
 
   const toggle = () => {
     unlockAudio();
-    FILLERS.forEach((f) => prepare(f).catch(() => {})); // pre-voice the acknowledgements
     head.status === "playing" ? p?.pause() : p?.play();
   };
   const label = { idle: "Play", waiting: "Thinking…", playing: "Pause", paused: "Resume", done: "Replay" }[head.status];
