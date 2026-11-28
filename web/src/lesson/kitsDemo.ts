@@ -35,3 +35,28 @@ export const treeDemo: Beat[] = [
   [{ op: "erase", id: "h" }, "Removing three takes its whole subtree with it in this demo. ", { op: "remove", id: "t3" },
     "And swap on a tree swaps values, like a heap.", { op: "swap", a: "t8", b: "t14" }],
 ];
+
+/** Graph kit: BFS from A with a queue, then a weighted shortest path. Vertices arrive with their edges. */
+export const graphDemo: Beat[] = [
+  [{ op: "write", id: "t", text: "Breadth-first search", at: "title" }, { op: "new", id: "G", kind: "graph", title: "graph" },
+    "Here's a little map. ", { op: "add", in: "G", id: "A", label: "A" }, { op: "add", in: "G", id: "B", label: "B" },
+    { op: "edge", in: "G", id: "eAB", from: "A", to: "B", w: "4" }, { op: "add", in: "G", id: "C", label: "C" },
+    { op: "edge", in: "G", id: "eAC", from: "A", to: "C", w: "2" }, "A connects to B and C, ",
+    { op: "add", in: "G", id: "D", label: "D" }, { op: "edge", in: "G", id: "eBD", from: "B", to: "D", w: "5" },
+    { op: "edge", in: "G", id: "eCD", from: "C", to: "D", w: "8" }, "both reach D."],
+  [{ op: "add", in: "G", id: "E", label: "E" }, { op: "edge", in: "G", id: "eCE", from: "C", to: "E", w: "10" },
+    "C also goes to E, ", { op: "add", in: "G", id: "F", label: "F" }, { op: "edge", in: "G", id: "eDF", from: "D", to: "F", w: "2" },
+    { op: "edge", in: "G", id: "eEF", from: "E", to: "F", w: "3" }, "and the far side meets at F."],
+  ["Start at A. ", { op: "visit", id: "A" }, { op: "pointer", id: "cur", target: "A" }, { op: "new", id: "Q", kind: "array", title: "queue" },
+    "Its neighbours go in the queue: ", { op: "add", in: "Q", id: "qB", label: "B" }, { op: "add", in: "Q", id: "qC", label: "C" }, "B, then C."],
+  ["Take B off the front. ", { op: "remove", id: "qB" }, { op: "visit", id: "B" }, { op: "pointer", id: "cur", target: "B" },
+    "B adds D. ", { op: "add", in: "Q", id: "qD", label: "D" }, "Then C, ", { op: "remove", id: "qC" }, { op: "visit", id: "C" },
+    { op: "pointer", id: "cur", target: "C" }, "which adds E.", { op: "add", in: "Q", id: "qE", label: "E" }],
+  ["Level by level, like ripples. ", { op: "remove", id: "qD" }, { op: "visit", id: "D" }, { op: "pointer", id: "cur", target: "D" },
+    { op: "add", in: "Q", id: "qF", label: "F" }, { op: "remove", id: "qE" }, { op: "visit", id: "E" }, { op: "remove", id: "qF" },
+    { op: "visit", id: "F" }, { op: "pointer", id: "cur", target: null }, "Everything's visited."],
+  ["With weights, the cheapest way from A to F ", { op: "label", id: "dA", target: "A", text: "0" },
+    { op: "edge", in: "G", id: "eAB", from: "A", to: "B", w: "4", mark: true }, "goes A, B, ",
+    { op: "edge", in: "G", id: "eBD", from: "B", to: "D", w: "5", mark: true }, "D, ",
+    { op: "edge", in: "G", id: "eDF", from: "D", to: "F", w: "2", mark: true }, "F, for eleven.", { op: "label", id: "dF", target: "F", text: "11" }],
+];

@@ -7,7 +7,7 @@ export function describeScene(scene: Scene): string {
   const out: string[] = [];
 
   for (const s of scene.structs) {
-    const head = `${s.kind} "${s.id}"${s.title ? ` titled "${s.title}"` : ""}`;
+    const head = `${s.directed ? "directed " : ""}${s.kind} "${s.id}"${s.title ? ` titled "${s.title}"` : ""}`;
     if (s.kind === "code") {
       out.push(`${head}: ${(s.lines ?? []).map((l, i) => `L${i + 1}: ${l}`).join(" | ")}${s.cursor ? ` (cursor on L${s.cursor})` : ""}`);
       continue;
@@ -15,10 +15,15 @@ export function describeScene(scene: Scene): string {
     const parts = s.elems.map((id) => {
       const e = elem.get(id);
       const rel = s.kind === "tree" && e?.parent ? ` <${e.side ?? "child"} of ${e.parent}>` : "";
-      return `${id}=${e?.label ?? "?"}${rel}`;
+      return `${id}=${e?.label ?? "?"}${rel}${e?.visited ? " [visited]" : ""}`;
     });
     const order = s.kind === "stack" ? " (bottom -> top)" : s.kind === "list" ? " (head -> tail, ends in null)" : "";
     out.push(`${head}${order}: ${parts.join(", ") || "(empty)"}`);
+    if (s.kind === "graph") {
+      const es = live.filter((i) => i.kind === "edge" && i.struct === s.id)
+        .map((e) => e.kind === "edge" && `${e.id}: ${e.from}${s.directed ? "->" : "--"}${e.to}${e.w ? ` (w ${e.w})` : ""}${e.mark ? " [marked]" : ""}`);
+      out.push(`  edges: ${es.join(", ") || "(none)"}`);
+    }
   }
 
   const by = (k: Item["kind"]) => live.filter((i) => i.kind === k);

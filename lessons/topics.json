@@ -332,7 +332,7 @@
     {
       "id": "graphs",
       "name": "Graphs",
-      "kit": null,
+      "kit": "graph",
       "names": [
         "graph",
         "graphs",
@@ -359,13 +359,19 @@
           "id": "title",
           "text": "Graphs",
           "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "G",
+          "kind": "graph",
+          "title": "graph"
         }
       ]
     },
     {
       "id": "bfs",
       "name": "Breadth-first search",
-      "kit": null,
+      "kit": "graph",
       "names": [
         "bfs",
         "breadth first search",
@@ -384,13 +390,19 @@
           "id": "title",
           "text": "Breadth-first search",
           "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "G",
+          "kind": "graph",
+          "title": "graph"
         }
       ]
     },
     {
       "id": "dfs",
       "name": "Depth-first search",
-      "kit": null,
+      "kit": "graph",
       "names": [
         "dfs",
         "depth first search",
@@ -409,13 +421,19 @@
           "id": "title",
           "text": "Depth-first search",
           "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "G",
+          "kind": "graph",
+          "title": "graph"
         }
       ]
     },
     {
       "id": "dijkstra",
       "name": "Dijkstra's algorithm",
-      "kit": null,
+      "kit": "graph",
       "names": [
         "dijkstra",
         "dijkstras",
@@ -439,13 +457,19 @@
           "id": "title",
           "text": "Dijkstra's algorithm",
           "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "G",
+          "kind": "graph",
+          "title": "graph"
         }
       ]
     },
     {
       "id": "topological-sort",
       "name": "Topological sort",
-      "kit": null,
+      "kit": "graph",
       "names": [
         "topological sort",
         "topological order",
@@ -465,13 +489,20 @@
           "id": "title",
           "text": "Topological sort",
           "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "G",
+          "kind": "graph",
+          "title": "graph",
+          "directed": true
         }
       ]
     },
     {
       "id": "union-find",
       "name": "Union-find",
-      "kit": null,
+      "kit": "graph",
       "names": [
         "union find",
         "union-find",
@@ -492,6 +523,12 @@
           "id": "title",
           "text": "Union-find",
           "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "G",
+          "kind": "graph",
+          "title": "graph"
         }
       ]
     },

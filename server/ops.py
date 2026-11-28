@@ -9,7 +9,8 @@ class _Op(BaseModel):
 
 
 class New(_Op):
-    op: Literal["new"]; id: str; kind: Literal["list", "array", "stack", "tree"]; title: Optional[str] = None
+    op: Literal["new"]; id: str; kind: Literal["list", "array", "stack", "tree", "graph"]; title: Optional[str] = None
+    directed: Optional[bool] = None
 class Add(_Op):
     op: Literal["add"]; id: str; label: str; at: Optional[int] = None
     parent: Optional[str] = None; side: Optional[Literal["left", "right"]] = None
@@ -35,6 +36,12 @@ class Pointer(_Op):
 class Link(_Op):
     op: Literal["link", "connect"]; id: str; to: str
     from_: str = Field(alias="from")
+class Edge(_Op):
+    op: Literal["edge"]; id: str; to: str; w: Optional[str] = None; mark: Optional[bool] = None
+    in_: str = Field(alias="in")
+    from_: str = Field(alias="from")
+class Visit(_Op):
+    op: Literal["visit"]; id: str; on: Optional[bool] = None
 class Label(_Op):
     op: Literal["label"]; id: str; target: str; text: str
 class Highlight(_Op):
@@ -53,7 +60,7 @@ class Insert(_Op):
 
 
 Op = Annotated[
-    Union[New, Add, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Label, Highlight, Write, Erase, Clear, ListNew, Insert],
+    Union[New, Add, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ListNew, Insert],
     Field(discriminator="op"),
 ]
 _op = TypeAdapter(Op)
@@ -69,8 +76,10 @@ def clean_beat(raw) -> list | None:
             out.append(part)
             continue
         try:
-            if isinstance(part, dict) and isinstance(part.get("label"), (int, float)):
-                part = {**part, "label": str(part["label"])}
+            if isinstance(part, dict):
+                for k in ("label", "w"):  # numbers are fine, the board shows text
+                    if isinstance(part.get(k), (int, float)) and not isinstance(part.get(k), bool):
+                        part = {**part, k: str(part[k])}
             dumped = _op.validate_python(part).model_dump(by_alias=True, exclude_none=True)
             if dumped["op"] == "pointer" and "target" not in dumped:
                 dumped["target"] = None  # explicit null = remove the marker

@@ -7,6 +7,7 @@ export const ELEM: Record<Kind, { w: number; h: number }> = {
   stack: { w: 150, h: 48 },
   tree: { w: 56, h: 56 },
   code: { w: 0, h: 34 }, // width comes from the longest line
+  graph: { w: 56, h: 56 },
 };
 export const TREE = { dx: 72, dy: 92 };
 export const CODE = { lineH: 34, charW: 11, pad: 18, maxW: 520 };
@@ -19,10 +20,10 @@ const stackCap = (n: number) => Math.max(n, 4);
 const STACK_STEP = ELEM.stack.h + 6;
 const STACK_LEFT = 80; // room for "top →"
 
-/** list / array / stack only — tree and code are laid out in layout.ts (they need more than a count). */
+/** list / array / stack only — tree, code and graph are laid out in layout.ts (they need more than a count). */
 export function structSize(kind: Kind, n: number): { w: number; h: number } {
   switch (kind) {
-    case "tree": case "code": return { w: 0, h: 0 };
+    case "tree": case "code": case "graph": return { w: 0, h: 0 };
     case "list": return { w: n * listSlot(n) + NULL_BOX.w + 20, h: TOP_PAD + ELEM.list.h + 60 };
     case "array": return { w: Math.max(n, 1) * ELEM.array.w + 20, h: TOP_PAD + ELEM.array.h + 30 + 80 };
     case "stack": return { w: STACK_LEFT + ELEM.stack.w + 140, h: TOP_PAD + stackCap(n) * STACK_STEP + 24 };
@@ -32,7 +33,7 @@ export function structSize(kind: Kind, n: number): { w: number; h: number } {
 export function elemBox(kind: Kind, i: number, n: number, o: Point): Box {
   const { w, h } = ELEM[kind];
   switch (kind) {
-    case "tree": case "code": return { x: o.x, y: o.y, w, h };
+    case "tree": case "code": case "graph": return { x: o.x, y: o.y, w, h };
     case "list": return { x: o.x + i * listSlot(n), y: o.y + TOP_PAD, w, h };
     case "array": return { x: o.x + i * w, y: o.y + TOP_PAD, w, h };
     case "stack": return { x: o.x + STACK_LEFT, y: o.y + TOP_PAD + (stackCap(n) - 1 - i) * STACK_STEP + 6, w, h };

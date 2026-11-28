@@ -69,6 +69,13 @@ export function Board({ scene }: { scene: Scene }) {
               : { x: b.x + b.w / 2 + (k - (m - 1) / 2) * 30, y: b.y + b.h + (kind === "array" ? 34 : 14) };
             return <Placed key={it.id} at={at} className={cls}><PointerMark name={it.name} side={kind === "stack" ? "right" : "below"} id={it.id} /></Placed>;
           }
+          case "edge": {
+            const a = boxOf(it.from), b = boxOf(it.to);
+            if (!a || !b) return null;
+            const directed = scene.structs.find((s) => s.id === it.struct)?.directed;
+            const key = `${it.id}@${Math.round(a.x)},${Math.round(a.y)},${Math.round(b.x)},${Math.round(b.y)}:${it.mark ? 1 : 0}`;
+            return <g key={key} className={cls}><GraphEdge seed={key} a={a} b={b} w={it.w} mark={it.mark} directed={!!directed} delay={settle(it.from, it.to)} /></g>;
+          }
           case "arrow": {
             const a = boxOf(it.from), b = boxOf(it.to);
             if (!a || !b) return null;
@@ -111,6 +118,8 @@ function StructFrame({ s, at, boxes, settle, elems }: {
       </g>
     );
   }
+
+  if (s.kind === "graph") return <g>{title}</g>; // edges are items, drawn with the vertices
 
   if (s.kind === "code") {
     const lines = s.lines ?? [], cur = s.cursor;
@@ -196,9 +205,14 @@ function Placed({ at, children, className }: { at: Point; children: React.ReactN
 
 function ElemView({ item, kind }: { item: ElemItem; kind: Kind }) {
   const rand = rng(item.id), { w, h } = ELEM[kind];
-  if (kind === "tree") {
+  const round = kind === "tree" || kind === "graph";
+  const shade = item.visited && (round
+    ? <circle cx={w / 2} cy={h / 2} r={w / 2 - 3} fill="var(--marker-soft)" className="pop" />
+    : <rect x={3} y={3} width={w - 6} height={h - 6} rx={4} fill="var(--marker-soft)" className="pop" />);
+  if (round) {
     return (
       <g>
+        {shade}
         <Stroke points={loop(w / 2, h / 2, w / 2, h / 2, rand, 1.04)} duration={450} />
         <Handwriting key={item.label} x={w / 2} y={h / 2 + 1} text={item.label} size={30} delay={400} />
       </g>
@@ -208,6 +222,7 @@ function ElemView({ item, kind }: { item: ElemItem; kind: Kind }) {
     const sx = w * 0.62;
     return (
       <g>
+        {shade}
         <Stroke points={box(0, 0, w, h, rand)} duration={600} />
         <Stroke points={line({ x: sx, y: 2 }, { x: sx, y: h - 2 }, rand)} delay={550} duration={200} />
         <Handwriting key={item.label} x={sx / 2} y={h / 2} text={item.label} size={38} delay={700} />
@@ -217,6 +232,7 @@ function ElemView({ item, kind }: { item: ElemItem; kind: Kind }) {
   }
   return (
     <g>
+      {shade}
       <Stroke points={box(0, 0, w, h, rand)} duration={kind === "array" ? 350 : 450} />
       <Handwriting key={item.label} x={w / 2} y={h / 2} text={item.label} size={kind === "array" ? 32 : 30} delay={kind === "array" ? 320 : 420} />
     </g>
@@ -245,6 +261,27 @@ function PointerMark({ name, side, id }: { name: string; side: "below" | "right"
       <Stroke points={h1} delay={220} duration={70} size={3} color="var(--pointer)" />
       <Stroke points={h2} delay={290} duration={70} size={3} color="var(--pointer)" />
       <Handwriting x={tx} y={ty} text={name} size={26} anchor={anchor} delay={250} color="var(--pointer)" />
+    </g>
+  );
+}
+
+/** Graph edge: circle edge to circle edge; arrowhead if directed; weight beside the middle; marked = on the path. */
+function GraphEdge({ seed, a, b, w, mark, directed, delay }: {
+  seed: string; a: Box; b: Box; w?: string; mark?: boolean; directed: boolean; delay: number;
+}) {
+  const from = towards(a, center(b), a.w / 2 + 3), to = towards(b, center(a), b.w / 2 + (directed ? 6 : 3));
+  const rand = rng(seed), mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+  const len = Math.hypot(to.x - from.x, to.y - from.y) || 1;
+  const nx = -(to.y - from.y) / len, ny = (to.x - from.x) / len; // weight sits off to one side of the line
+  const side = ny > 0 ? -1 : 1;
+  const [shaft, h1, h2] = directed ? arrow(from, to, rand) : [line(from, to, rand, 1), [], []];
+  return (
+    <g>
+      {mark && <Stroke points={line(from, to, rng(seed + "m"), 0.6)} delay={delay} duration={420} size={11} color="var(--marker)" />}
+      <Stroke points={shaft} delay={delay} duration={340} size={3} />
+      {directed && <Stroke points={h1} delay={delay + 340} duration={80} size={3} />}
+      {directed && <Stroke points={h2} delay={delay + 420} duration={80} size={3} />}
+      {w !== undefined && <Handwriting x={mid.x + nx * 16 * side} y={mid.y + ny * 16 * side} text={w} size={24} delay={delay + 300} color="var(--pointer)" />}
     </g>
   );
 }

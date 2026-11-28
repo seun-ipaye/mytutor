@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Board } from "./render/Board";
 import { apply, emptyScene } from "./scene/reducer";
-import type { Scene } from "./scene/types";
+import { planGraphs, resetGraphPlan } from "./scene/layout";
+import type { Op, Scene } from "./scene/types";
 import { LessonPlayer, type Playhead } from "./lesson/player";
 import type { Beat } from "./lesson/types";
 import { linkedListLesson } from "./lesson/linkedLists";
-import { kitsDemo, treeDemo } from "./lesson/kitsDemo";
+import { graphDemo, kitsDemo, treeDemo } from "./lesson/kitsDemo";
 import { describeScene } from "./lesson/describe";
 import { Caption } from "./lesson/Caption";
 import { useSession } from "./useSession";
@@ -39,11 +40,19 @@ export default function App() {
   const topic = useRef("");
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
+  // the board as it will be once every received beat has played; graphs are laid out for that end state
+  const future = useRef<Scene>(emptyScene);
+  const plan = (beat: Beat) => {
+    future.current = beat.filter((p) => typeof p !== "string").reduce((sc, op) => apply(sc, op as Op), future.current);
+    planGraphs(future.current, sceneRef.current);
+    return beat;
+  };
+  const newPlan = (from: Scene = emptyScene) => { resetGraphPlan(); future.current = from; };
 
   const { status, send } = useSession((msg) => {
     const p = player.current;
     if (msg.sid !== undefined && msg.sid !== sid.current) return;
-    if (msg.type === "beat") { timing.mark("beat"); p?.push(pre.current.fix(msg.beat as Beat)); }
+    if (msg.type === "beat") { timing.mark("beat"); p?.push(plan(pre.current.fix(msg.beat as Beat))); }
     else if (msg.type === "then") msg.then === "replan" ? p?.dropHeld() : p?.resume(String(msg.bridge ?? ""));
     else if (msg.type === "done") p?.finish();
     else if (msg.type === "error") setError(String(msg.message));
@@ -89,6 +98,7 @@ export default function App() {
     predraw(q, false);
     const drawn = !!pre.current.topic;
     if (drawn) timing.mark("ink"); // the opening is on the board already
+    newPlan(drawn ? sceneRef.current : emptyScene);
     p?.load([], true, drawn);
     p?.play(); // sits in "waiting" until the first beat arrives
     send({ type: "ask", sid: ++sid.current, question: q, predrawn: pre.current.note() });
@@ -97,6 +107,7 @@ export default function App() {
   /** Mid-lesson question: stop, acknowledge instantly, answer on the current board, then resume or replan. */
   function interrupt(q: string) {
     if (!q.trim() || status !== "open" || !p) return;
+    future.current = sceneRef.current; // answers build on the board as it is now (the parked rest is replayed later)
     unlockAudio();
     setError(null);
     timing.setQuestion(q, "interrupt");
@@ -184,6 +195,9 @@ export default function App() {
     send({ type: "cancel" });
     sid.current++;
     topic.current = name;
+    newPlan();
+    lesson.forEach((b) => (future.current = b.filter((p) => typeof p !== "string").reduce((sc, op) => apply(sc, op as Op), future.current)));
+    planGraphs(future.current); // a script is known in full: plan it once
     p?.load(lesson);
     p?.play();
   }
@@ -230,6 +244,7 @@ export default function App() {
           <button onClick={() => scripted()} title="Hand-written lesson — demo fallback">Scripted</button>
           <button onClick={() => scripted(kitsDemo, "binary search and stacks")} title="Array + pointers + stack, no model calls">Kits demo</button>
           <button onClick={() => scripted(treeDemo, "binary search trees")} title="Tree + code panel, no model calls">Tree demo</button>
+          <button onClick={() => scripted(graphDemo, "graphs and breadth-first search")} title="Graph + queue, no model calls">Graph demo</button>
           <span className="beat">{head.total ? `beat ${Math.min(head.beat + 1, head.total)}/${head.total}` : ""}</span>
           {engine && <span className={`status ${engine === "elevenlabs" ? "open" : ""}`}>{engine}</span>}
           <span className={`status ${status}`}>{status}</span>

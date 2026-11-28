@@ -31,7 +31,7 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
 
     case "new":
       if (scene.structs.some((s) => s.id === op.id)) return scene;
-      return { ...scene, structs: [...scene.structs, { id: op.id, kind: op.kind, title: op.title, elems: [] }] };
+      return { ...scene, structs: [...scene.structs, { id: op.id, kind: op.kind, title: op.title, elems: [], born: performance.now(), ...(op.directed ? { directed: true } : {}) }] };
 
     case "add": {
       const s = scene.structs.find((s) => s.id === op.in);
@@ -98,6 +98,14 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
 
     case "link":
       return { ...scene, items: upsert(scene.items, { kind: "arrow", id: op.id, from: op.from, to: op.to }) };
+    case "edge": {
+      // both ends must be vertices of this graph; re-sending an edge id updates its weight or marking
+      const s = scene.structs.find((s) => s.id === op.in);
+      if (!s || !s.elems.includes(op.from) || !s.elems.includes(op.to)) return scene;
+      return { ...scene, items: upsert(scene.items, { kind: "edge", id: op.id, struct: s.id, from: op.from, to: op.to, w: op.w, mark: op.mark }) };
+    }
+    case "visit":
+      return { ...scene, items: scene.items.map((it) => (it.kind === "elem" && it.id === op.id ? { ...it, visited: op.on !== false } : it)) };
     case "label":
       return { ...scene, items: upsert(scene.items, { kind: "label", id: op.id, target: op.target, text: op.text }) };
     case "highlight":
@@ -125,7 +133,7 @@ function eraseCascade(items: Item[], id: string, ghost?: Box): Item[] {
     if (it.id === id) return { ...it, erasing: true, ghost };
     const attached =
       ((it.kind === "label" || it.kind === "highlight" || it.kind === "pointer") && it.target === id) ||
-      (it.kind === "arrow" && (it.from === id || it.to === id));
+      ((it.kind === "arrow" || it.kind === "edge") && (it.from === id || it.to === id));
     return attached ? { ...it, erasing: true } : it;
   });
 }
@@ -155,6 +163,8 @@ export function drawDuration(raw: AnyOp): number {
     case "reverse": return 1000;
     case "pointer": return 550;
     case "link": return 600;
+    case "edge": return 500 + (op.w ? 200 : 0);
+    case "visit": return 400;
     case "label": case "write": return 250 + op.text.length * 45;
     case "highlight": return 700;
     case "erase": return 450;

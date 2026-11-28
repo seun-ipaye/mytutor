@@ -1,5 +1,5 @@
 import { CODE, ELEM, elemBox, MAX_ROW_W, nullBox, structSize, TOP_PAD, TREE } from "./kits";
-import type { Box, ElemItem, Kind, Scene, Struct } from "./types";
+import type { Box, EdgeItem, ElemItem, Kind, Scene, Struct } from "./types";
 
 const MARGIN_X = 90;
 const STRUCT_Y = 150;
@@ -16,19 +16,26 @@ type Rel = { size: { w: number; h: number }; boxes: Map<string, Box> }; // boxes
 
 /** Pure, deterministic. Structures flow left-to-right in rows; title on top, notes below everything. */
 export function layout(scene: Scene): Layout {
-  const elems = new Map<string, ElemItem>();
-  for (const it of scene.items) if (it.kind === "elem" && !it.erasing) elems.set(it.id, it);
+  const elems = new Map<string, ElemItem>(), edges: EdgeItem[] = [];
+  for (const it of scene.items) {
+    if (it.kind === "elem" && !it.erasing) elems.set(it.id, it);
+    if (it.kind === "edge" && !it.erasing) edges.push(it);
+  }
 
   const boxes = new Map<string, Box>(), kindOf = new Map<string, Kind>(), structs = new Map<string, Box>();
   let x = MARGIN_X, y = STRUCT_Y, rowH = 0, right = 0;
 
   for (const s of scene.structs) {
-    const rel = s.kind === "tree" ? treeRel(s, elems) : s.kind === "code" ? codeRel(s) : kitRel(s);
-    if (x > MARGIN_X && x - MARGIN_X + rel.size.w > MAX_ROW_W) {
+    const rel = s.kind === "tree" ? treeRel(s, elems) : s.kind === "code" ? codeRel(s)
+      : s.kind === "graph" ? graphRel(s, edges.filter((e) => e.struct === s.id)) : kitRel(s);
+    const pinned = s.kind === "graph" ? graphOrigins.get(graphKey(s)) : undefined;
+    if (pinned) [x, y] = [pinned.x, pinned.y];
+    else if (x > MARGIN_X && x - MARGIN_X + rel.size.w > MAX_ROW_W) {
       x = MARGIN_X;
       y += rowH + 30;
       rowH = 0;
     }
+    if (s.kind === "graph" && !pinned) graphOrigins.set(graphKey(s), { x, y });
     for (const [id, b] of rel.boxes) boxes.set(id, { ...b, x: b.x + x, y: b.y + y });
     for (const id of s.elems) kindOf.set(id, s.kind);
     structs.set(s.id, { x, y, ...rel.size });
@@ -93,4 +100,180 @@ function codeRel(s: Struct): Rel {
   const w = Math.min(CODE.maxW, Math.max(200, ...lines.map((l) => l.length * CODE.charW + 2 * CODE.pad)));
   lines.forEach((_, i) => boxes.set(`${s.id}:L${i + 1}`, { x: 0, y: TOP_PAD + i * CODE.lineH, w, h: CODE.lineH }));
   return { size: { w, h: TOP_PAD + lines.length * CODE.lineH + 20 }, boxes };
+}
+
+/**
+ * Graph: force-directed (Fruchterman–Reingold) — connected vertices pull together, all vertices push apart.
+ *
+ * RULE: once a vertex is drawn it never moves. Its first position is frozen for the life of the graph; after that
+ * the only thing that happens between vertices is lines being drawn. To make first positions good, the app plans
+ * each graph as it will END UP (planGraphs, from every beat received so far — the whole lesson usually arrives
+ * before the graph is half drawn), so a vertex is placed straight where it belongs in the finished picture.
+ */
+const W = 480, H = 300; // one fixed frame per graph (sized for the usual 5-7 vertices)
+type Plan = { sig: string; pos: Map<string, P> };
+const graphPlan = new Map<string, Plan>(); // struct id -> planned positions for the finished graph
+const frozen = new Map<string, Map<string, P>>(); // graph instance -> positions of vertices already drawn
+
+export function resetGraphPlan() {
+  graphPlan.clear();
+}
+
+/**
+ * future: the scene as it will be once every beat received so far has played. now: what's on the board right now.
+ * Vertices already drawn are fixed; everything not drawn yet is (re)planned around them.
+ */
+export function planGraphs(future: Scene, now: Scene = { items: [], structs: [] }) {
+  const edges = future.items.filter((i): i is EdgeItem => i.kind === "edge" && !i.erasing);
+  for (const s of future.structs) {
+    if (s.kind !== "graph" || !s.elems.length) continue;
+    const { ids, links, sig } = graphParts(s, edges.filter((e) => e.struct === s.id));
+    if (graphPlan.get(s.id)?.sig === sig) continue;
+    const drawn = drawnPositions(now, s.id);
+    const fixed = ids.map((id) => drawn?.get(id) ?? null);
+    const pos = fixed.some(Boolean) ? around(ids.length, links, fixed) : fresh(ids.length, links, W, H);
+    graphPlan.set(s.id, { sig, pos: new Map(ids.map((id, i) => [id, pos[i]])) });
+  }
+}
+
+/** Frozen positions of the graph with this id as it stands in `scene` (if it has been laid out). */
+function drawnPositions(scene: Scene, id: string) {
+  const s = scene.structs.find((x) => x.id === id);
+  return s ? frozen.get(graphKey(s)) : undefined;
+}
+
+const graphKey = (s: Struct) => `${s.id}@${s.born ?? 0}`;
+
+function graphParts(s: Struct, edges: EdgeItem[]) {
+  const ids = s.elems, index = new Map(ids.map((id, i) => [id, i]));
+  const links = edges.map((e) => [index.get(e.from), index.get(e.to)]).filter((l): l is [number, number] => l[0] !== undefined && l[1] !== undefined && l[0] !== l[1]);
+  return { ids, links, sig: `${ids.join(",")}|${links.map((l) => l.join("-")).join(",")}` };
+}
+
+/** Lay out free vertices around fixed ones: best of several starts; fixed vertices never move. */
+function around(n: number, links: [number, number][], fixed: (P | null)[]): P[] {
+  let best: P[] = [], score = Infinity;
+  for (let t = 0; t < 24 && score > 0; t++) {
+    const cand = settleGraph(n, links, W, H, t, fixed).map((p) => ({ x: Math.max(0, Math.min(W, p.x)), y: Math.max(0, Math.min(H, p.y)) }));
+    const c = crossings(cand, links);
+    if (c < score) [best, score] = [cand, c];
+  }
+  return best;
+}
+
+function graphRel(s: Struct, edges: EdgeItem[]): Rel {
+  const { w, h } = ELEM.graph, boxes = new Map<string, Box>();
+  const size = { w: W + w + 20, h: TOP_PAD + 30 + H + h + 50 }; // same size empty or full: neighbours never shift
+  const { ids, links } = graphParts(s, edges);
+  if (!ids.length) return { size, boxes };
+
+  const key = graphKey(s), done = frozen.get(key) ?? new Map<string, P>(), plan = graphPlan.get(s.id);
+  const missing = ids.filter((id) => !done.has(id));
+  if (missing.length) {
+    // new vertices: the planned spot if there is one, else placed around what's already drawn
+    const fixed = ids.map((id) => done.get(id) ?? null);
+    const guess = missing.every((id) => plan?.pos.has(id)) ? null : fixed.some(Boolean) ? around(ids.length, links, fixed) : fresh(ids.length, links, W, H);
+    ids.forEach((id, i) => { if (!done.has(id)) done.set(id, guess ? guess[i] : plan!.pos.get(id)!); });
+    frozen.set(key, done);
+  }
+  for (const id of ids) {
+    const p = done.get(id)!;
+    boxes.set(id, { x: 10 + p.x, y: TOP_PAD + 30 + p.y, w, h });
+  }
+  return { size, boxes };
+}
+
+/** A graph's place on the board is frozen too: structures added later flow around it, never push it. */
+export const graphOrigins = new Map<string, { x: number; y: number }>();
+
+/** First layout: best of a few starts, scaled to fill the W x H frame. */
+function fresh(n: number, links: [number, number][], W: number, H: number): P[] {
+  let pos = settleGraph(n, links, W, H, 0), best = crossings(pos, links);
+  for (let t = 1; t < 24 && best > 0; t++) {
+    const cand = settleGraph(n, links, W, H, t), c = crossings(cand, links);
+    if (c < best) [pos, best] = [cand, c];
+  }
+  const xs = pos.map((p) => p.x), ys = pos.map((p) => p.y);
+  const minX = Math.min(...xs), minY = Math.min(...ys), spanX = Math.max(...xs) - minX || 1, spanY = Math.max(...ys) - minY || 1;
+  const scale = Math.min(n > 1 ? W / spanX : 1, n > 1 ? H / spanY : 1, 2.2);
+  const offX = (W - spanX * scale) / 2, offY = (H - spanY * scale) / 2;
+  return pos.map((p) => ({ x: offX + (p.x - minX) * scale, y: offY + (p.y - minY) * scale }));
+}
+
+type P = { x: number; y: number };
+
+/** Fruchterman–Reingold from a circle; `variant` picks the starting order (0 = insertion order). */
+function settleGraph(n: number, links: [number, number][], W: number, H: number, variant: number, fixed: (P | null)[] = []): P[] {
+  const order = [...Array(n).keys()];
+  if (variant) { // deterministic shuffle
+    let seed = variant * 2654435761;
+    for (let i = n - 1; i > 0; i--) {
+      seed = (seed * 1103515245 + 12345) >>> 0;
+      const j = seed % (i + 1);
+      [order[i], order[j]] = [order[j], order[i]];
+    }
+  }
+  const pos: P[] = new Array(n);
+  order.forEach((v, i) => {
+    const a = (i / n) * Math.PI * 2 - Math.PI / 2;
+    pos[v] = fixed[v] ? { ...fixed[v]! } : { x: W / 2 + Math.cos(a) * W * 0.35, y: H / 2 + Math.sin(a) * H * 0.35 };
+  });
+  const k = Math.sqrt((W * H) / n) * 0.75;
+  for (let step = 0, temp = W / 8; step < 220; step++, temp *= 0.98) {
+    const d = forces(pos, links, k, W, H);
+    for (let i = 0; i < n; i++) {
+      if (fixed[i]) continue;
+      const len = Math.max(1, Math.hypot(d[i].x, d[i].y)), m = Math.min(len, temp);
+      pos[i].x += (d[i].x / len) * m;
+      pos[i].y += (d[i].y / len) * m;
+    }
+  }
+  return pos;
+}
+
+/** One step's pushes and pulls for every vertex. */
+function forces(pos: P[], links: [number, number][], k: number, W: number, H: number): P[] {
+  const n = pos.length, d = pos.map(() => ({ x: 0, y: 0 }));
+  for (let i = 0; i < n; i++)
+    for (let j = i + 1; j < n; j++) {
+      let dx = pos[i].x - pos[j].x;
+      const dy = pos[i].y - pos[j].y;
+      if (!dx && !dy) dx = 0.1 * (i + 1); // identical spots: nudge apart, deterministically
+      const dist = Math.max(1, Math.hypot(dx, dy)), f = (k * k) / dist;
+      d[i].x += (dx / dist) * f; d[i].y += (dy / dist) * f;
+      d[j].x -= (dx / dist) * f; d[j].y -= (dy / dist) * f;
+    }
+  for (const [a, b] of links) {
+    const dx = pos[a].x - pos[b].x, dy = pos[a].y - pos[b].y, dist = Math.max(1, Math.hypot(dx, dy)), f = (dist * dist) / k;
+    d[a].x -= (dx / dist) * f; d[a].y -= (dy / dist) * f;
+    d[b].x += (dx / dist) * f; d[b].y += (dy / dist) * f;
+  }
+  for (let i = 0; i < n; i++) { // gentle pull to the middle keeps separate pieces on the page
+    d[i].x += (W / 2 - pos[i].x) * 0.02 * k;
+    d[i].y += (H / 2 - pos[i].y) * 0.02 * k;
+  }
+  return d;
+}
+
+function crossings(pos: P[], links: [number, number][]): number {
+  const ccw = (a: P, b: P, c: P) => (c.y - a.y) * (b.x - a.x) - (b.y - a.y) * (c.x - a.x);
+  let count = 0;
+  for (let i = 0; i < links.length; i++)
+    for (let j = i + 1; j < links.length; j++) {
+      const [a, b] = links[i], [c, d] = links[j];
+      if (a === c || a === d || b === c || b === d) continue; // sharing a vertex isn't a crossing
+      const p = pos[a], q = pos[b], r = pos[c], t = pos[d];
+      if (Math.sign(ccw(p, q, r)) !== Math.sign(ccw(p, q, t)) && Math.sign(ccw(r, t, p)) !== Math.sign(ccw(r, t, q))) count++;
+    }
+  // a vertex sitting on (or touching) an edge it isn't part of is as bad as a crossing
+  const scale = Math.max(...pos.map((p) => p.x)) - Math.min(...pos.map((p) => p.x)) || 1;
+  const near = 0.11 * scale; // ~ a vertex's radius plus a little, at the size the layout gets drawn
+  for (const [a, b] of links)
+    pos.forEach((v, i) => {
+      if (i === a || i === b) return;
+      const p = pos[a], q = pos[b], dx = q.x - p.x, dy = q.y - p.y, len2 = dx * dx + dy * dy || 1;
+      const t = Math.max(0, Math.min(1, ((v.x - p.x) * dx + (v.y - p.y) * dy) / len2));
+      if (Math.hypot(v.x - (p.x + t * dx), v.y - (p.y + t * dy)) < near) count++;
+    });
+  return count;
 }

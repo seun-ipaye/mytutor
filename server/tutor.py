@@ -26,7 +26,9 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
   {"op":"new","id":"A","kind":"array","title":"nums"}       kinds: "array" (row of cells with indices),
                                                             "stack" (vertical, top at the top, "top" marker automatic),
                                                             "list" (linked list: node boxes, arrows, null, "head" automatic),
-                                                            "tree" (circles + edges, laid out top-down automatically).
+                                                            "tree" (circles + edges, laid out top-down automatically),
+                                                            "graph" (circles placed automatically; add "directed":true
+                                                            for one-way edges with arrowheads).
                                                             Several structures can be on the board; they arrange themselves.
   {"op":"add","in":"A","id":"a0","label":"7"}               append an element (stack: push). "at":2 inserts at an index
   {"op":"add","in":"T","id":"t8","label":"8"}               tree root (no parent)
@@ -45,6 +47,11 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
   {"op":"pointer","id":"i","target":"a0"}                   named marker under an element (i, j, lo, hi, mid, curr, prev...).
                                                             Re-send with a new target to MOVE it (it slides). "target":null removes it.
   {"op":"link","id":"p1","from":"n3","to":"n1"}             extra arrow between any two elements (e.g. a cycle)
+  {"op":"add","in":"G","id":"A","label":"A"}                graph vertex (no parent; add vertices before their edges)
+  {"op":"edge","in":"G","id":"eAB","from":"A","to":"B","w":"4"}   graph edge; "w" optional weight. Re-send the same id with
+                                                            "mark":true to draw it in marker (a path, a tree edge you chose)
+  {"op":"visit","id":"A"}                                   shade an element as visited (BFS/DFS/Dijkstra); "on":false un-shades.
+                                                            Works on any element. Use labels on vertices for distances.
   {"op":"label","id":"lv","target":"a0","text":"value"}     small note on an element, follows it
   {"op":"highlight","id":"h1","target":"a0"}                circle an element in marker; "L:null" circles a list's null;
                                                             "C:L3" circles line 3 of code panel C
@@ -54,6 +61,9 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
   {"op":"clear"}                                            wipe the board
 
 Pick the structure that fits: arrays for indexing, searching, sorting, two pointers, sliding windows;
+graphs for graphs, BFS, DFS, Dijkstra, topological sort, union-find (5-7 vertices labelled with LETTERS A..G, never
+numbers, so they can't be confused with values; add a vertex together with its edges, a few per beat; pair a
+graph with an array or list as the queue/frontier, a stack for DFS, an array for distances);
 stacks for stacks, recursion and the call stack, undo, matching brackets, DFS; lists for linked lists (and queues:
 add at the end, remove from the front, say which end is which); trees for BSTs, heaps, recursion trees, tries.
 Pointers are your best tool for algorithms — move them step by step as you explain, one or two moves per beat.
@@ -71,7 +81,7 @@ searching, lists, stacks, queues, hash tables, trees, heaps, tries, graphs, dyna
 Rules:
 - Every id is unique for the whole lesson (re-using a pointer id to move it is the exception).
 - Keep at most one highlight on the board: erase the old one at the start of the beat that adds a new one.
-- At most ~8 array cells, ~6 list nodes, ~6 stack items, ~10 tree nodes, 2-3 structures on the board. Labels are short (a number or 1-3 chars). Notes under 40 characters.
+- At most ~8 array cells, ~6 list nodes, ~6 stack items, ~10 tree nodes, ~7 graph vertices and ~10 edges, 2-3 structures on the board. Labels are short (a number or 1-3 chars). Notes under 40 characters.
 - 8 to 14 beats. Every beat has speech. Draw something in most beats — the board should tell the story.
 - Spell out symbols in speech ("O of log n", not "O(log n)"); ops can use symbols.
 - Compact JSON, one {"beat": [...]} per line. Never wrap the lines in an array or another object.
@@ -161,7 +171,7 @@ VOICES = [
 def angle() -> str:
     vals = random.sample(range(1, 40), 6)
     return (f"This time: {random.choice(HOOKS)} If you use an analogy, take it from {random.choice(DOMAINS)}. "
-            f"{random.choice(VOICES)} For example values, use numbers like {', '.join(map(str, vals))}. "
+            f"{random.choice(VOICES)} For example values (not graph vertex names), use numbers like {', '.join(map(str, vals))}. "
             "Don't open with \"forget\", \"imagine\", or \"okay so\". Make it feel like a new take, not a repeat.")
 
 
