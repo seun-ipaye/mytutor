@@ -6,6 +6,7 @@ from typing import AsyncIterator
 
 from llm import stream_chat
 from ops import clean_beat
+from topics import match_topic
 
 LESSONS = Path(__file__).parent.parent / "lessons"
 
@@ -80,14 +81,12 @@ Example (first three lines of a lesson):
 
 
 def skeleton_for(question: str) -> str:
-    """Pick the lesson skeleton whose topic matches the question (filename words)."""
-    q = question.lower()
-    for f in sorted(LESSONS.glob("*.md")):
-        if f.name == "README.md":
-            continue
-        words = f.stem.replace("-", " ").split()
-        if all(w.rstrip("s") in q for w in words):
-            return f.read_text()
+    """Teaching notes for the question's topic, via the topic dictionary (lessons/topics.json)."""
+    topic = match_topic(question)
+    if topic and topic.get("skeleton"):
+        path = LESSONS / topic["skeleton"]
+        if path.exists():
+            return path.read_text()
     return ""
 
 

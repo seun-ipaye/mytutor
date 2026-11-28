@@ -1,0 +1,1036 @@
+{
+  "_about": "Topic dictionary. names = strong phrases (the topic itself), words = related terms (weaker). kit = which board structure it uses (null = no kit yet, title only). opening = what can be drawn before the model speaks: neutral shapes only, never values. Fixed ids so the model can reuse them. skeleton = teaching notes in lessons/.",
+  "topics": [
+    {
+      "id": "arrays",
+      "name": "Arrays",
+      "kit": "array",
+      "names": [
+        "array",
+        "arrays",
+        "list index",
+        "dynamic array",
+        "arraylist",
+        "vector"
+      ],
+      "words": [
+        "index",
+        "indices",
+        "element",
+        "contiguous",
+        "resize",
+        "append"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Arrays",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "arr"
+        }
+      ]
+    },
+    {
+      "id": "linked-lists",
+      "name": "Linked lists",
+      "kit": "list",
+      "names": [
+        "linked list",
+        "linked lists",
+        "singly linked",
+        "doubly linked"
+      ],
+      "words": [
+        "node",
+        "nodes",
+        "next pointer",
+        "head",
+        "tail",
+        "traverse",
+        "reverse a list"
+      ],
+      "skeleton": "linked-lists.md",
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Linked lists",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "L",
+          "kind": "list",
+          "title": "list"
+        }
+      ]
+    },
+    {
+      "id": "stacks",
+      "name": "Stacks",
+      "kit": "stack",
+      "names": [
+        "stack",
+        "stacks"
+      ],
+      "words": [
+        "push",
+        "pop",
+        "peek",
+        "lifo",
+        "last in first out",
+        "undo",
+        "call stack",
+        "brackets",
+        "parentheses",
+        "top of the stack"
+      ],
+      "skeleton": "stacks.md",
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Stacks",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "S",
+          "kind": "stack",
+          "title": "stack"
+        }
+      ]
+    },
+    {
+      "id": "queues",
+      "name": "Queues",
+      "kit": "array",
+      "names": [
+        "queue",
+        "queues",
+        "deque",
+        "circular buffer",
+        "ring buffer"
+      ],
+      "words": [
+        "enqueue",
+        "dequeue",
+        "fifo",
+        "first in first out",
+        "front",
+        "back of the line"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Queues",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "Q",
+          "kind": "array",
+          "title": "queue"
+        }
+      ]
+    },
+    {
+      "id": "hash-tables",
+      "name": "Hash tables",
+      "kit": "array",
+      "names": [
+        "hash table",
+        "hash tables",
+        "hash map",
+        "hashmap",
+        "dictionary",
+        "hash set",
+        "hashing"
+      ],
+      "words": [
+        "hash function",
+        "bucket",
+        "buckets",
+        "collision",
+        "collisions",
+        "chaining",
+        "open addressing",
+        "load factor",
+        "key value"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Hash tables",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "H",
+          "kind": "array",
+          "title": "buckets"
+        }
+      ]
+    },
+    {
+      "id": "trees",
+      "name": "Trees",
+      "kit": "tree",
+      "names": [
+        "tree",
+        "trees",
+        "binary tree",
+        "binary trees"
+      ],
+      "words": [
+        "root",
+        "leaf",
+        "leaves",
+        "child",
+        "children",
+        "parent",
+        "subtree",
+        "depth",
+        "height",
+        "inorder",
+        "preorder",
+        "postorder",
+        "level order",
+        "traversal"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Trees",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "T",
+          "kind": "tree",
+          "title": "tree"
+        }
+      ]
+    },
+    {
+      "id": "binary-search-tree",
+      "name": "Binary search trees",
+      "kit": "tree",
+      "names": [
+        "binary search tree",
+        "binary search trees",
+        "bst",
+        "bsts"
+      ],
+      "words": [
+        "smaller go left",
+        "bigger go right",
+        "insert into a tree",
+        "balanced",
+        "avl",
+        "red black"
+      ],
+      "skeleton": "binary-search-tree.md",
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Binary search trees",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "T",
+          "kind": "tree",
+          "title": "BST"
+        }
+      ]
+    },
+    {
+      "id": "heaps",
+      "name": "Heaps",
+      "kit": "tree",
+      "names": [
+        "heap",
+        "heaps",
+        "priority queue",
+        "priority queues",
+        "min heap",
+        "max heap",
+        "binary heap"
+      ],
+      "words": [
+        "heapify",
+        "sift up",
+        "sift down",
+        "bubble up",
+        "extract min",
+        "extract max",
+        "heap sort",
+        "heapsort"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Heaps",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "T",
+          "kind": "tree",
+          "title": "heap"
+        }
+      ]
+    },
+    {
+      "id": "tries",
+      "name": "Tries",
+      "kit": "tree",
+      "names": [
+        "trie",
+        "tries",
+        "prefix tree"
+      ],
+      "words": [
+        "prefix",
+        "prefixes",
+        "autocomplete",
+        "word search"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Tries",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "T",
+          "kind": "tree",
+          "title": "trie"
+        }
+      ]
+    },
+    {
+      "id": "graphs",
+      "name": "Graphs",
+      "kit": null,
+      "names": [
+        "graph",
+        "graphs",
+        "adjacency list",
+        "adjacency matrix"
+      ],
+      "words": [
+        "vertex",
+        "vertices",
+        "edge",
+        "edges",
+        "directed",
+        "undirected",
+        "weighted",
+        "neighbors",
+        "neighbours",
+        "cycle",
+        "connected"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Graphs",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "bfs",
+      "name": "Breadth-first search",
+      "kit": null,
+      "names": [
+        "bfs",
+        "breadth first search",
+        "breadth first",
+        "breadth-first search"
+      ],
+      "words": [
+        "level by level",
+        "shortest path unweighted",
+        "visited"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Breadth-first search",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "dfs",
+      "name": "Depth-first search",
+      "kit": null,
+      "names": [
+        "dfs",
+        "depth first search",
+        "depth first",
+        "depth-first search"
+      ],
+      "words": [
+        "backtrack",
+        "go deep",
+        "visited"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Depth-first search",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "dijkstra",
+      "name": "Dijkstra's algorithm",
+      "kit": null,
+      "names": [
+        "dijkstra",
+        "dijkstras",
+        "dijkstra's",
+        "shortest path",
+        "shortest paths"
+      ],
+      "words": [
+        "distance",
+        "distances",
+        "relax",
+        "relaxation",
+        "weighted graph",
+        "bellman ford",
+        "a star"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Dijkstra's algorithm",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "topological-sort",
+      "name": "Topological sort",
+      "kit": null,
+      "names": [
+        "topological sort",
+        "topological order",
+        "topo sort",
+        "toposort"
+      ],
+      "words": [
+        "dag",
+        "dependencies",
+        "in degree",
+        "prerequisites"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Topological sort",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "union-find",
+      "name": "Union-find",
+      "kit": null,
+      "names": [
+        "union find",
+        "union-find",
+        "disjoint set",
+        "disjoint sets",
+        "dsu"
+      ],
+      "words": [
+        "union",
+        "path compression",
+        "union by rank",
+        "kruskal"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Union-find",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "binary-search",
+      "name": "Binary search",
+      "kit": "array",
+      "names": [
+        "binary search"
+      ],
+      "words": [
+        "sorted array",
+        "halve",
+        "halving",
+        "low and high",
+        "lo and hi",
+        "log n"
+      ],
+      "skeleton": "binary-search.md",
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Binary search",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "linear-search",
+      "name": "Linear search",
+      "kit": "array",
+      "names": [
+        "linear search",
+        "sequential search"
+      ],
+      "words": [
+        "one by one"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Linear search",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "sorting",
+      "name": "Sorting",
+      "kit": "array",
+      "names": [
+        "sorting",
+        "sort",
+        "sorting algorithm",
+        "sorting algorithms"
+      ],
+      "words": [
+        "ascending",
+        "descending",
+        "in place"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Sorting",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "bubble-sort",
+      "name": "Bubble sort",
+      "kit": "array",
+      "names": [
+        "bubble sort"
+      ],
+      "words": [
+        "adjacent swap",
+        "bubbles up"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Bubble sort",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "selection-sort",
+      "name": "Selection sort",
+      "kit": "array",
+      "names": [
+        "selection sort"
+      ],
+      "words": [
+        "find the minimum",
+        "smallest remaining"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Selection sort",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "insertion-sort",
+      "name": "Insertion sort",
+      "kit": "array",
+      "names": [
+        "insertion sort"
+      ],
+      "words": [
+        "shift right",
+        "sorted part",
+        "playing cards"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Insertion sort",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "merge-sort",
+      "name": "Merge sort",
+      "kit": "array",
+      "names": [
+        "merge sort",
+        "mergesort"
+      ],
+      "words": [
+        "divide and conquer",
+        "split in half",
+        "n log n"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Merge sort",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "quicksort",
+      "name": "Quicksort",
+      "kit": "array",
+      "names": [
+        "quicksort",
+        "quick sort"
+      ],
+      "words": [
+        "pivot",
+        "partition",
+        "partitioning",
+        "lomuto",
+        "hoare"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Quicksort",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "counting-sort",
+      "name": "Counting sort",
+      "kit": "array",
+      "names": [
+        "counting sort",
+        "radix sort",
+        "bucket sort"
+      ],
+      "words": [
+        "counts",
+        "digits",
+        "non comparison"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Counting sort",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "two-pointers",
+      "name": "Two pointers",
+      "kit": "array",
+      "names": [
+        "two pointers",
+        "two pointer",
+        "two-pointer"
+      ],
+      "words": [
+        "left and right",
+        "move inward",
+        "pair sum",
+        "two sum sorted"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Two pointers",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "sliding-window",
+      "name": "Sliding window",
+      "kit": "array",
+      "names": [
+        "sliding window",
+        "sliding windows"
+      ],
+      "words": [
+        "longest substring",
+        "subarray"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Sliding window",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "prefix-sums",
+      "name": "Prefix sums",
+      "kit": "array",
+      "names": [
+        "prefix sum",
+        "prefix sums",
+        "cumulative sum",
+        "running total"
+      ],
+      "words": [
+        "range sum",
+        "range query"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Prefix sums",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "nums"
+        }
+      ]
+    },
+    {
+      "id": "recursion",
+      "name": "Recursion",
+      "kit": "stack",
+      "names": [
+        "recursion",
+        "recursive",
+        "recursively"
+      ],
+      "words": [
+        "base case",
+        "call stack",
+        "calls itself",
+        "factorial",
+        "fibonacci",
+        "stack overflow"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Recursion",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "S",
+          "kind": "stack",
+          "title": "call stack"
+        }
+      ]
+    },
+    {
+      "id": "backtracking",
+      "name": "Backtracking",
+      "kit": "tree",
+      "names": [
+        "backtracking"
+      ],
+      "words": [
+        "permutations",
+        "subsets",
+        "combinations",
+        "n queens",
+        "sudoku",
+        "undo the choice"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Backtracking",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "T",
+          "kind": "tree",
+          "title": "choices"
+        }
+      ]
+    },
+    {
+      "id": "dynamic-programming",
+      "name": "Dynamic programming",
+      "kit": "array",
+      "names": [
+        "dynamic programming",
+        "dp",
+        "memoization",
+        "memoisation",
+        "tabulation"
+      ],
+      "words": [
+        "subproblem",
+        "subproblems",
+        "overlapping",
+        "knapsack",
+        "fibonacci",
+        "coin change",
+        "memo"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Dynamic programming",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "dp"
+        }
+      ]
+    },
+    {
+      "id": "greedy",
+      "name": "Greedy algorithms",
+      "kit": null,
+      "names": [
+        "greedy",
+        "greedy algorithm",
+        "greedy algorithms"
+      ],
+      "words": [
+        "locally optimal",
+        "interval scheduling",
+        "best choice now"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Greedy algorithms",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "big-o",
+      "name": "Big O",
+      "kit": null,
+      "names": [
+        "big o",
+        "big-o",
+        "time complexity",
+        "space complexity",
+        "complexity",
+        "asymptotic"
+      ],
+      "words": [
+        "o of n",
+        "o of log n",
+        "o of one",
+        "constant time",
+        "linear time",
+        "quadratic",
+        "runtime",
+        "efficiency"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Big O",
+          "at": "title"
+        }
+      ]
+    },
+    {
+      "id": "bit-manipulation",
+      "name": "Bit manipulation",
+      "kit": "array",
+      "names": [
+        "bit manipulation",
+        "bitwise",
+        "bits",
+        "binary numbers"
+      ],
+      "words": [
+        "xor",
+        "mask",
+        "bitmask"
+      ],
+      "skeleton": null,
+      "opening": [
+        {
+          "op": "write",
+          "id": "title",
+          "text": "Bit manipulation",
+          "at": "title"
+        },
+        {
+          "op": "new",
+          "id": "A",
+          "kind": "array",
+          "title": "bits"
+        }
+      ]
+    }
+  ]
+}

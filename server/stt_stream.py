@@ -13,15 +13,11 @@ from urllib.parse import urlencode
 from fastapi import WebSocket, WebSocketDisconnect
 from websockets.asyncio.client import connect
 
+from topics import keyterms
+
 URL = "wss://api.elevenlabs.io/v1/speech-to-text/realtime"
 RATE = 16000
-# Words Scribe should favour, so "stacks" isn't heard as something else. (Commit 13 will pull these from the topic dictionary.)
-KEYTERMS = [
-    "data structure", "algorithm", "array", "linked list", "node", "pointer", "stack", "push", "pop", "queue",
-    "enqueue", "dequeue", "hash table", "hash map", "tree", "binary tree", "binary search tree", "BST", "heap",
-    "trie", "graph", "BFS", "DFS", "Dijkstra", "recursion", "big O", "binary search", "sorting", "merge sort",
-    "quicksort", "dynamic programming", "two pointers", "sliding window",
-]
+KEYTERMS = keyterms()  # words Scribe should favour, from the topic dictionary
 ERRORS = {
     "error", "auth_error", "quota_exceeded", "commit_throttled", "unaccepted_terms", "rate_limited", "queue_overflow",
     "resource_exhausted", "session_time_limit_exceeded", "input_error", "invalid_request", "chunk_size_exceeded",
