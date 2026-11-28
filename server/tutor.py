@@ -1,6 +1,8 @@
 """Turns a question into a streamed lesson: beats of speech with inline board ops."""
 import json
+import os
 import re
+import time
 from pathlib import Path
 from typing import AsyncIterator
 
@@ -93,20 +95,44 @@ def skeleton_for(question: str) -> str:
 RAW_LOG = Path(__file__).parent / ".cache" / "last_lesson.txt"
 
 
+# How hard Ember thinks before writing, per kind of call (see llm.py). Interruptions need speed most.
+EFFORT = {
+    "lesson": os.getenv("LESSON_EFFORT", "minimal"),
+    "aside": os.getenv("ASIDE_EFFORT", "minimal"),
+    "continue": os.getenv("CONTINUE_EFFORT", "minimal"),
+}
+
+
 async def _objects(messages: list[dict], log_name: str = "last_lesson.txt") -> AsyncIterator[dict]:
     """Streams the model and yields each complete JSON object as soon as it closes."""
     scanner = ObjectScanner()
     raw = ""
+    # latency: where does the wait before the first beat go? (request -> first token -> first complete object)
+    t0 = time.perf_counter()
+    first_token = first_obj = None
+    first_obj_chars = 0
+    prompt_chars = sum(len(m["content"]) for m in messages)
     try:
-        async for delta in stream_chat(messages):
+        kind = log_name.removeprefix("last_").removesuffix(".txt")
+        async for delta in stream_chat(messages, EFFORT.get(kind) or None):
+            if first_token is None and delta:
+                first_token = time.perf_counter() - t0
             raw += delta
             for obj in scanner.feed(delta):
+                if first_obj is None:
+                    first_obj, first_obj_chars = time.perf_counter() - t0, len(raw)
                 yield obj
     finally:
         path = RAW_LOG.parent / log_name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(raw)
+        total = time.perf_counter() - t0
+        rate = len(raw) / (total - first_token) if first_token and total > first_token else 0
+        fmt = lambda x: f"{x:.2f}s" if x is not None else "-"  # noqa: E731
         print(f"[tutor] model sent {len(raw)} chars (raw saved to .cache/{log_name})", flush=True)
+        print(f"[timing] {log_name.removeprefix('last_').removesuffix('.txt')} (effort {EFFORT.get(log_name[5:-4])}): prompt {prompt_chars} chars · "
+              f"first token {fmt(first_token)} · first beat {fmt(first_obj)} (after {first_obj_chars} chars) · "
+              f"done {total:.2f}s · {rate:.0f} chars/s", flush=True)
 
 
 async def lesson(question: str) -> AsyncIterator[list]:

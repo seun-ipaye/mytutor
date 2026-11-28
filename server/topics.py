@@ -49,12 +49,16 @@ def match_topic(text: str) -> dict | None:
     return ranked[0][0]
 
 
-def keyterms(limit: int = 100) -> list[str]:
-    """Topic names for the speech recognizer to favour (names first, then related words)."""
+def keyterms(max_chars: int = 900) -> list[str]:
+    """Topic names for the speech recognizer to favour (names first, then related words).
+    Scribe realtime rejects the session if the terms total more than 1000 characters, so stay under that."""
     seen: list[str] = []
+    total = 0
     for field in ("names", "words"):
         for t in TOPICS:
             for p in t[field]:
-                if p not in seen and len(seen) < limit:
-                    seen.append(p)
+                if p in seen or total + len(p) > max_chars:
+                    continue
+                seen.append(p)
+                total += len(p)
     return seen

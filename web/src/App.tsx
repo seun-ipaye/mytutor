@@ -11,6 +11,10 @@ import { Caption } from "./lesson/Caption";
 import { useSession } from "./useSession";
 import { prepare, setEngineListener, unlockAudio, type Engine } from "./voice";
 import { canListen, Listener } from "./voice/listen";
+import * as timing from "./dev/timing";
+import { Timings } from "./dev/Timings";
+
+const DEV = new URLSearchParams(location.search).has("dev");
 
 const FILLERS = ["Mm, good question.", "Oh — okay, hold on.", "Ooh, okay. Look here.", "Right, let me show you."];
 
@@ -37,14 +41,19 @@ export default function App() {
   const { status, send } = useSession((msg) => {
     const p = player.current;
     if (msg.sid !== undefined && msg.sid !== sid.current) return;
-    if (msg.type === "beat") p?.push(msg.beat as Beat);
+    if (msg.type === "beat") { timing.mark("beat"); p?.push(msg.beat as Beat); }
     else if (msg.type === "then") msg.then === "replan" ? p?.dropHeld() : p?.resume(String(msg.bridge ?? ""));
     else if (msg.type === "done") p?.finish();
     else if (msg.type === "error") setError(String(msg.message));
   });
 
   useEffect(() => {
-    const p = new LessonPlayer((op) => setScene((s) => apply(s, op)), () => setScene(emptyScene), setHead);
+    const p = new LessonPlayer(
+      (op) => { timing.markAfter("ink", "beat"); setScene((s) => apply(s, op)); },
+      () => setScene(emptyScene),
+      setHead,
+      (text) => { timing.mark("sound"); if (!FILLERS.includes(text)) timing.mark("answer"); },
+    );
     player.current = p;
     setEngineListener(setEngine);
     return () => p.stop();
@@ -57,6 +66,7 @@ export default function App() {
     unlockAudio();
     setError(null);
     topic.current = q;
+    timing.setQuestion(q, "ask");
     p?.load([], true);
     p?.play(); // sits in "waiting" until the first beat arrives
     send({ type: "ask", sid: ++sid.current, question: q });
@@ -67,6 +77,7 @@ export default function App() {
     if (!q.trim() || status !== "open" || !p) return;
     unlockAudio();
     setError(null);
+    timing.setQuestion(q, "interrupt");
     const { said, upcoming } = p.transcript();
     p.interrupt(FILLERS[Math.floor(Math.random() * FILLERS.length)]);
     send({ type: "interrupt", sid: ++sid.current, question: q, topic: topic.current, said, upcoming, board: describeScene(sceneRef.current) });
@@ -79,6 +90,7 @@ export default function App() {
   }
 
   function newTopic() {
+    timing.cancelTurn();
     send({ type: "cancel" });
     sid.current++;
     p?.load([]);
@@ -111,14 +123,17 @@ export default function App() {
     talk.current.on = false;
     talk.current.latched = false;
     setHeard("transcribing");
+    timing.startTurn("voice");
     const text = await listener.current!.stop();
     if (text) {
+      timing.mark("transcript");
       setHeard(text);
       setTimeout(() => setHeard((h) => (h === text ? null : h)), 2500);
       setQuestion(text);
       handle(text);
     } else {
       setHeard(null);
+      timing.cancelTurn();
       if (talk.current.pausedByMic) p?.play(); // said nothing: carry on, but only if *we* paused it
     }
     talk.current.pausedByMic = false;
@@ -137,6 +152,7 @@ export default function App() {
   }
 
   function scripted(lesson = linkedListLesson, name = "linked lists") {
+    timing.cancelTurn();
     unlockAudio();
     setError(null);
     send({ type: "cancel" });
@@ -173,7 +189,7 @@ export default function App() {
     <div className="app">
       <header>
         <span className="logo">mytutor</span>
-        <form className="ask" onSubmit={(e) => (e.preventDefault(), handle(question))}>
+        <form className="ask" onSubmit={(e) => (e.preventDefault(), timing.startTurn("typed"), handle(question))}>
           <input value={question} onChange={(e) => setQuestion(e.target.value)} placeholder="Ask anything about linked lists…" />
           <button type="submit" disabled={status !== "open"} title={p?.hasLesson && head.status !== "idle" ? "Interrupts the lesson" : "Starts a lesson"}>Send</button>
           <button type="button" className={`mic ${heard === "recording" ? "on" : ""}`} disabled={!canListen}
@@ -195,6 +211,7 @@ export default function App() {
         </div>
       </header>
       {error && <div className="error">{error}</div>}
+      {DEV && <Timings />}
       <main className="board">
         <Board scene={scene} />
         <Caption p={head} />

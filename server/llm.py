@@ -47,7 +47,7 @@ def text_of(evt) -> str:
     return ""
 
 
-async def stream_chat(messages: list[dict]) -> AsyncIterator[str]:
+async def stream_chat(messages: list[dict], effort: str | None = None) -> AsyncIterator[str]:
     """Yields text deltas as they arrive. Logs the first raw lines to .cache/last_sse.txt for debugging."""
     key = os.getenv("META_API_KEY")
     base = os.getenv("META_API_BASE", "https://api.meta.ai/v1").rstrip("/")
@@ -58,6 +58,10 @@ async def stream_chat(messages: list[dict]) -> AsyncIterator[str]:
     # No max_tokens / max_completion_tokens / temperature: with a token cap Ember returns an empty completion
     # (probed 2026-11-16 — likely the cap counts hidden reasoning). Defaults work.
     body = {"model": model, "messages": messages, "stream": True}
+    # Ember thinks (hidden reasoning tokens) before it writes. At its default it thinks ~4600 tokens: ~8-13s of silence.
+    # minimal: first token ~1.4s, low: ~2.3s (probed 2026-11-28, .cache/probe_ttft.py). Allowed: minimal low medium high xhigh max.
+    if effort:
+        body["reasoning_effort"] = effort
     raw_lines: list[str] = []
     try:
         async with httpx.AsyncClient(timeout=httpx.Timeout(90, connect=10)) as client:

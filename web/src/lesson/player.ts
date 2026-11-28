@@ -36,6 +36,7 @@ export class LessonPlayer {
     private onOp: (op: Op) => void,
     private onReset: () => void,
     private onPlayhead: (p: Playhead) => void,
+    private onSpeak: (text: string) => void = () => {}, // a beat's voice actually started (for latency timing)
   ) {
     this.emit();
   }
@@ -195,11 +196,13 @@ export class LessonPlayer {
     if (next) prepare(next.text).catch(() => {});
 
     if (!beat.text.slice(c).trim()) return this.afterBeat(gen);
+    let voiced = false;
     this.speech = speak(
       beat.text,
       c,
       (i) => {
         if (gen !== this.gen) return;
+        if (!voiced) { voiced = true; this.onSpeak(beat.text); }
         this.char = i;
         this.fireUpTo(this.char);
         this.emit();

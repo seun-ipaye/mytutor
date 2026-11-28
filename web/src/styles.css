@@ -48,3 +48,6 @@ header { gap: 16px; }
 .heard .meter { display: block; height: 8px; width: 180px; border-radius: 4px; background: #c8432b; transform-origin: left; transition: transform 60ms linear; }
 
 .heard .partial { font-style: normal; opacity: 0.7; }
+
+.timings { display: flex; gap: 1rem; align-items: center; font: 12px ui-monospace, monospace; padding: 4px 12px; background: #f4f1e8; border-bottom: 1px solid #ddd6c4; }
+.timings button { font: inherit; padding: 0 6px; }
