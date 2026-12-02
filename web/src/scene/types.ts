@@ -7,15 +7,25 @@ export type Point = { x: number; y: number };
 export type Box = { x: number; y: number; w: number; h: number };
 
 /** Structure kits. Each has its own layout + look; all share the same ops. */
-export type Kind = "list" | "array" | "stack" | "tree" | "code" | "graph";
+export type Kind = "list" | "array" | "stack" | "tree" | "code" | "graph" | "queue" | "hash" | "grid" | "heap" | "vars" | "intervals" | "chart";
 
 export type Op =
-  | { op: "new"; id: string; kind: Kind; title?: string; directed?: boolean } // directed: graph edges get arrowheads
-  | { op: "add"; in: string; id: string; label: string; at?: number; parent?: string; side?: "left" | "right" } // default: end (stack: push); tree: parent/side
+  | { op: "new"; id: string; kind: Kind; title?: string; directed?: boolean; // directed: graph edges get arrowheads
+      buckets?: number; // hash: how many buckets
+      rows?: number; cols?: number; rowLabels?: string[]; colLabels?: string[]; // grid: size + header labels
+      doubly?: boolean; // list: prev arrows back + a tail marker
+      min?: number; max?: number } // intervals: the number line's range
+  | { op: "add"; in: string; id: string; label: string; at?: number; parent?: string; side?: "left" | "right"; bucket?: number;
+      name?: string; // vars: the variable's name (label is its value)
+      via?: string; end?: boolean; // tree (trie): letter on the edge from the parent; end = end-of-word node
+      from?: number; to?: number } // intervals: the bar's span
+  // default: end (stack: push, queue: enqueue, heap: next slot); tree: parent/side; hash: bucket; chart: label = "n log n" etc.
+  | { op: "fill"; in: string; r: number; c: number; label: string } // grid cell (row, col, 0-based); its id is "<grid>[r][c]"
   | { op: "code"; id: string; lines: string[]; title?: string } // pseudocode panel (creates or replaces)
   | { op: "line"; in: string; n: number | null } // highlight the line being executed (1-based)
   | { op: "remove"; id: string; in?: string }
-  | { op: "set"; id: string; label: string } // change an element's value
+  | { op: "dequeue"; in: string } // take the front element off a queue (or the first of any structure)
+  | { op: "set"; id: string; label: string; end?: boolean } // change an element's value (vars: old value gets crossed out)
   | { op: "swap"; a: string; b: string; in?: string }
   | { op: "reverse"; in: string }
   | { op: "pointer"; id: string; target: string | null; name?: string } // named marker (i, j, curr...); null target removes it
@@ -39,7 +49,8 @@ export type LegacyOp =
 export type AnyOp = Op | LegacyOp;
 
 interface Base { id: string; erasing?: boolean; ghost?: Box } // ghost: frozen box while fading out
-export type ElemItem = Base & { kind: "elem"; label: string; struct: string; bornAt: number; parent?: string; side?: "left" | "right"; visited?: boolean };
+export type ElemItem = Base & { kind: "elem"; label: string; struct: string; bornAt: number; parent?: string; side?: "left" | "right"; visited?: boolean; bucket?: number; cell?: [number, number];
+  name?: string; prev?: string; via?: string; end?: boolean; span?: [number, number] };
 export type EdgeItem = Base & { kind: "edge"; struct: string; from: string; to: string; w?: string; mark?: boolean };
 export type ArrowItem = Base & { kind: "arrow"; from: string; to: string };
 export type LabelItem = Base & { kind: "label"; target: string; text: string };
@@ -48,7 +59,9 @@ export type PointerItem = Base & { kind: "pointer"; target: string; name: string
 export type TextItem = Base & { kind: "text"; text: string; at: "title" | "note" };
 export type Item = ElemItem | ArrowItem | EdgeItem | LabelItem | HighlightItem | PointerItem | TextItem;
 
-export interface Struct { id: string; kind: Kind; title?: string; elems: string[]; lines?: string[]; cursor?: number; directed?: boolean; born?: number } // born: when created (graph layout memory)
+export interface Struct { id: string; kind: Kind; title?: string; elems: string[]; lines?: string[]; cursor?: number; directed?: boolean; born?: number;
+  buckets?: number; rows?: number; cols?: number; rowLabels?: string[]; colLabels?: string[];
+  doubly?: boolean; min?: number; max?: number } // born: when created (graph layout memory)
 
 export interface Scene {
   items: Item[]; // draw order

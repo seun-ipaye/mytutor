@@ -8,9 +8,22 @@ export const ELEM: Record<Kind, { w: number; h: number }> = {
   tree: { w: 56, h: 56 },
   code: { w: 0, h: 34 }, // width comes from the longest line
   graph: { w: 56, h: 56 },
+  queue: { w: 72, h: 60 },
+  hash: { w: 90, h: 46 }, // an entry (width grows with its label); buckets use HASH
+  grid: { w: 58, h: 46 },
+  heap: { w: 56, h: 56 }, // tree node; the array view below uses HEAP.cell
+  vars: { w: 260, h: 44 },
+  intervals: { w: 0, h: 26 }, // width = the span
+  chart: { w: 420, h: 260 }, // every curve shares the whole plot area
 };
+export const HEAP = { dy: 84, cell: 52, gapToArray: 40 };
+export const IV = { axisW: 520, left: 20, row: 40 };
+export const CHART = { left: 56, n: 10, yMax: 40 };
+export const HASH = { bucketW: 58, gap: 10, chainGap: 46, indexW: 34 };
+export const GRID = { headW: 46, headH: 34 };
+export const QUEUE = { left: 24, minCells: 4 }; // room before the front cell; rails always show at least 4 cells
 export const TREE = { dx: 72, dy: 92 };
-export const CODE = { lineH: 34, charW: 11, pad: 18, maxW: 520 };
+export const CODE = { lineH: 30, charW: 10, pad: 16, maxW: 440, font: 22 };
 export const NULL_BOX = { w: 70, h: 40 };
 export const TOP_PAD = 46; // room above elements for the title and labels
 export const MAX_ROW_W = 1020;
@@ -23,19 +36,21 @@ const STACK_LEFT = 80; // room for "top →"
 /** list / array / stack only — tree, code and graph are laid out in layout.ts (they need more than a count). */
 export function structSize(kind: Kind, n: number): { w: number; h: number } {
   switch (kind) {
-    case "tree": case "code": case "graph": return { w: 0, h: 0 };
+    case "tree": case "code": case "graph": case "hash": case "grid": case "heap": case "vars": case "intervals": case "chart": return { w: 0, h: 0 };
     case "list": return { w: n * listSlot(n) + NULL_BOX.w + 20, h: TOP_PAD + ELEM.list.h + 60 };
     case "array": return { w: Math.max(n, 1) * ELEM.array.w + 20, h: TOP_PAD + ELEM.array.h + 30 + 80 };
     case "stack": return { w: STACK_LEFT + ELEM.stack.w + 140, h: TOP_PAD + stackCap(n) * STACK_STEP + 24 };
+    case "queue": return { w: QUEUE.left + Math.max(n + 1, QUEUE.minCells) * ELEM.queue.w + 30, h: TOP_PAD + ELEM.queue.h + 60 };
   }
 }
 
 export function elemBox(kind: Kind, i: number, n: number, o: Point): Box {
   const { w, h } = ELEM[kind];
   switch (kind) {
-    case "tree": case "code": case "graph": return { x: o.x, y: o.y, w, h };
+    case "tree": case "code": case "graph": case "hash": case "grid": case "heap": case "vars": case "intervals": case "chart": return { x: o.x, y: o.y, w, h };
     case "list": return { x: o.x + i * listSlot(n), y: o.y + TOP_PAD, w, h };
     case "array": return { x: o.x + i * w, y: o.y + TOP_PAD, w, h };
+    case "queue": return { x: o.x + QUEUE.left + i * w, y: o.y + TOP_PAD + 8, w, h };
     case "stack": return { x: o.x + STACK_LEFT, y: o.y + TOP_PAD + (stackCap(n) - 1 - i) * STACK_STEP + 6, w, h };
   }
 }

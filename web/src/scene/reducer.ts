@@ -31,7 +31,14 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
 
     case "new":
       if (scene.structs.some((s) => s.id === op.id)) return scene;
-      return { ...scene, structs: [...scene.structs, { id: op.id, kind: op.kind, title: op.title, elems: [], born: performance.now(), ...(op.directed ? { directed: true } : {}) }] };
+      return { ...scene, structs: [...scene.structs, {
+        id: op.id, kind: op.kind, title: op.title, elems: [], born: performance.now(),
+        ...(op.directed ? { directed: true } : {}),
+        ...(op.kind === "hash" ? { buckets: clamp(op.buckets ?? 5, 1, 10) } : {}),
+        ...(op.doubly && op.kind === "list" ? { doubly: true } : {}),
+        ...(op.kind === "intervals" ? { min: op.min ?? 0, max: op.max ?? 10 } : {}),
+        ...(op.kind === "grid" ? { rows: clamp(op.rows ?? 3, 1, 10), cols: clamp(op.cols ?? 3, 1, 10), rowLabels: op.rowLabels, colLabels: op.colLabels } : {}),
+      }] };
 
     case "add": {
       const s = scene.structs.find((s) => s.id === op.in);
@@ -41,8 +48,15 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
         elems.splice(clamp(op.at ?? elems.length, 0, elems.length), 0, op.id);
         return { ...s, elems };
       });
-      const tree = s.kind === "tree" ? { parent: op.parent, side: op.side } : {};
-      return { structs, items: upsert(scene.items, { kind: "elem", id: op.id, label: String(op.label), struct: s.id, bornAt: performance.now(), ...tree }) };
+      const tree = s.kind === "tree" ? { parent: op.parent, side: op.side }
+        : s.kind === "hash" ? { bucket: clamp(Math.floor(op.bucket ?? 0), 0, (s.buckets ?? 5) - 1) } : {};
+      const extra = {
+        ...(s.kind === "tree" && op.via !== undefined ? { via: String(op.via) } : {}),
+        ...(s.kind === "tree" && op.end ? { end: true } : {}),
+        ...(s.kind === "vars" ? { name: op.name ?? op.id } : {}),
+        ...(s.kind === "intervals" ? { span: [Number(op.from ?? 0), Number(op.to ?? op.from ?? 0)] as [number, number] } : {}),
+      };
+      return { structs, items: upsert(scene.items, { kind: "elem", id: op.id, label: String(op.label), struct: s.id, bornAt: performance.now(), ...tree, ...extra }) };
     }
 
     case "code": {
@@ -66,8 +80,29 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
       return { structs, items };
     }
 
-    case "set":
-      return { ...scene, items: scene.items.map((it) => (it.kind === "elem" && it.id === op.id ? { ...it, label: String(op.label) } : it)) };
+    case "fill": {
+      const s = scene.structs.find((s) => s.id === op.in);
+      if (!s || s.kind !== "grid" || op.r < 0 || op.c < 0 || op.r >= (s.rows ?? 0) || op.c >= (s.cols ?? 0)) return scene;
+      const id = `${s.id}[${op.r}][${op.c}]`, label = String(op.label);
+      if (s.elems.includes(id)) return { ...scene, items: scene.items.map((it) => (it.kind === "elem" && it.id === id ? { ...it, label } : it)) };
+      return {
+        structs: editStruct(s.id, (s) => ({ ...s, elems: [...s.elems, id] })),
+        items: upsert(scene.items, { kind: "elem", id, label, struct: s.id, bornAt: performance.now(), cell: [op.r, op.c] }),
+      };
+    }
+
+    case "dequeue": {
+      const front = scene.structs.find((s) => s.id === op.in)?.elems[0];
+      return front ? apply(scene, { op: "remove", id: front }) : scene;
+    }
+
+    case "set": {
+      // a variable keeps its old value, crossed out, next to the new one
+      const vars = owner(op.id)?.kind === "vars";
+      return { ...scene, items: scene.items.map((it) => (it.kind === "elem" && it.id === op.id
+        ? { ...it, label: String(op.label), ...(vars && it.label !== String(op.label) ? { prev: it.label } : {}), ...(op.end !== undefined ? { end: op.end } : {}) }
+        : it)) };
+    }
 
     case "swap": {
       const s = op.in ? scene.structs.find((s) => s.id === op.in) : owner(op.a);
@@ -157,7 +192,8 @@ export function drawDuration(raw: AnyOp): number {
     case "code": return 300 + op.lines.length * 140;
     case "line": return 400;
     case "add": return 950;
-    case "remove": return 900;
+    case "remove": case "dequeue": return 900;
+    case "fill": return 450;
     case "set": return 650;
     case "swap": return 800;
     case "reverse": return 1000;

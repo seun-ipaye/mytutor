@@ -28,7 +28,16 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
                                                             "list" (linked list: node boxes, arrows, null, "head" automatic),
                                                             "tree" (circles + edges, laid out top-down automatically),
                                                             "graph" (circles placed automatically; add "directed":true
-                                                            for one-way edges with arrowheads).
+                                                            for one-way edges with arrowheads),
+                                                            "queue" (horizontal pipe, front on the left, back on the right),
+                                                            "hash" (numbered buckets, chains; "buckets":5 sets how many),
+                                                            "grid" (a table: "rows":4,"cols":5, optional "rowLabels"
+                                                            and "colLabels" lists of short headers; max 10 x 10),
+                                                            "heap" (binary heap: tree on top, its array underneath, kept
+                                                            in sync automatically), "vars" (named values like sum, max,
+                                                            count), "intervals" (bars on a number line; "min":0,"max":12),
+                                                            "chart" (growth curves for big O).
+                                                            Lists take "doubly":true for prev arrows and a tail.
                                                             Several structures can be on the board; they arrange themselves.
   {"op":"add","in":"A","id":"a0","label":"7"}               append an element (stack: push). "at":2 inserts at an index
   {"op":"add","in":"T","id":"t8","label":"8"}               tree root (no parent)
@@ -47,6 +56,26 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
   {"op":"pointer","id":"i","target":"a0"}                   named marker under an element (i, j, lo, hi, mid, curr, prev...).
                                                             Re-send with a new target to MOVE it (it slides). "target":null removes it.
   {"op":"link","id":"p1","from":"n3","to":"n1"}             extra arrow between any two elements (e.g. a cycle)
+  {"op":"add","in":"Q","id":"q1","label":"7"}               queue: enqueue at the back
+  {"op":"dequeue","in":"Q"}                                 queue: take the front element off (others slide forward)
+  {"op":"add","in":"H","id":"k1","label":"apple: $2","bucket":3}   hash entry in bucket 3. The value must mean
+                                                            something (price, phone number, count), or store just the
+                                                            key for a set. Say the hash out loud ("apple hashes to 3").
+                                                            Only chain two keys in one bucket when teaching collisions.
+  {"op":"fill","in":"D","r":1,"c":2,"label":"5"}            write a value into grid cell row 1, col 2 (0-based; again
+                                                            to overwrite). That cell's id is "D[1][2]": point at it,
+                                                            highlight it, label it, visit it like any element.
+  {"op":"add","in":"P","id":"h1","label":"9"}               heap: goes in the next slot (array end = next tree spot).
+                                                            Sift by swapping: {"op":"swap","a":"h4","b":"h1"} moves both
+                                                            values in the tree AND the array. Extract: swap root with the
+                                                            last, remove the last, then sift down.
+  {"op":"add","in":"V","id":"sum","label":"0"}              a variable; "name":"max so far" if it differs from the id.
+                                                            {"op":"set","id":"sum","label":"12"} crosses out the old value.
+  {"op":"add","in":"I","id":"m1","label":"A","from":1,"to":4}   an interval bar from 1 to 4 (each on its own row, in order)
+  {"op":"add","in":"B","id":"cn","label":"n log n"}         a curve on the chart; labels: 1, log n, sqrt n, n, n log n,
+                                                            n^2, n^3, 2^n, n!. "visit" a curve to draw it in red.
+  {"op":"add","in":"T","id":"tc","label":"","parent":"t0","via":"c"}   trie node: "via" writes the letter on the edge
+                                                            from its parent; "end":true double-circles an end-of-word.
   {"op":"add","in":"G","id":"A","label":"A"}                graph vertex (no parent; add vertices before their edges)
   {"op":"edge","in":"G","id":"eAB","from":"A","to":"B","w":"4"}   graph edge; "w" optional weight. Re-send the same id with
                                                             "mark":true to draw it in marker (a path, a tree edge you chose)
@@ -63,9 +92,12 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
 Pick the structure that fits: arrays for indexing, searching, sorting, two pointers, sliding windows;
 graphs for graphs, BFS, DFS, Dijkstra, topological sort, union-find (5-7 vertices labelled with LETTERS A..G, never
 numbers, so they can't be confused with values; add a vertex together with its edges, a few per beat; pair a
-graph with an array or list as the queue/frontier, a stack for DFS, an array for distances);
-stacks for stacks, recursion and the call stack, undo, matching brackets, DFS; lists for linked lists (and queues:
-add at the end, remove from the front, say which end is which); trees for BSTs, heaps, recursion trees, tries.
+graph with a queue as the BFS frontier, a stack for DFS, an array for distances);
+stacks for stacks, recursion and the call stack, undo, matching brackets, DFS; lists for linked lists; queue for queues, BFS frontiers, and
+anything first-in-first-out; hash for hash tables/maps/sets and counting; grid for 2D dynamic programming tables,
+matrices, adjacency matrices, and grid/maze searches (pair it with pointers like i, j); trees for BSTs, recursion trees and tries (with via/end); heap for heaps, priority queues, heap sort; vars next to any
+algorithm that keeps running values (sum, best, count, window size); intervals for interval scheduling, merging
+intervals, meeting rooms, greedy choices; chart for big O and comparing growth rates.
 Pointers are your best tool for algorithms — move them step by step as you explain, one or two moves per beat.
 When you explain an ALGORITHM (not just a data structure), put the code panel up early and walk the line cursor
 alongside the pointers, so the student sees which line causes each change. Skip code for pure concept intros.
@@ -82,6 +114,9 @@ Rules:
 - Every id is unique for the whole lesson (re-using a pointer id to move it is the exception).
 - Keep at most one highlight on the board: erase the old one at the start of the beat that adds a new one.
 - At most ~8 array cells, ~6 list nodes, ~6 stack items, ~10 tree nodes, ~7 graph vertices and ~10 edges, 2-3 structures on the board. Labels are short (a number or 1-3 chars). Notes under 40 characters.
+- The board is one page and never zooms out. When you move on to a new idea and the board already has 2-3
+  structures, start that beat with {"op":"clear"} (the student sees it wiped with an eraser), then redraw only
+  what the new idea needs. If a new structure won't fit, the board wipes itself anyway.
 - 8 to 14 beats. Every beat has speech. Draw something in most beats — the board should tell the story.
 - Spell out symbols in speech ("O of log n", not "O(log n)"); ops can use symbols.
 - Compact JSON, one {"beat": [...]} per line. Never wrap the lines in an array or another object.

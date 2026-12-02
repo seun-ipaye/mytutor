@@ -9,11 +9,23 @@ class _Op(BaseModel):
 
 
 class New(_Op):
-    op: Literal["new"]; id: str; kind: Literal["list", "array", "stack", "tree", "graph"]; title: Optional[str] = None
-    directed: Optional[bool] = None
+    op: Literal["new"]; id: str; kind: Literal["list", "array", "stack", "tree", "graph", "queue", "hash", "grid",
+                                        "heap", "vars", "intervals", "chart"]
+    title: Optional[str] = None; directed: Optional[bool] = None
+    buckets: Optional[int] = None; rows: Optional[int] = None; cols: Optional[int] = None
+    rowLabels: Optional[list[str]] = None; colLabels: Optional[list[str]] = None
+    doubly: Optional[bool] = None; min: Optional[float] = None; max: Optional[float] = None
 class Add(_Op):
     op: Literal["add"]; id: str; label: str; at: Optional[int] = None
-    parent: Optional[str] = None; side: Optional[Literal["left", "right"]] = None
+    parent: Optional[str] = None; side: Optional[Literal["left", "right"]] = None; bucket: Optional[int] = None
+    name: Optional[str] = None; via: Optional[str] = None; end: Optional[bool] = None
+    from_: Optional[float] = Field(default=None, alias="from"); to: Optional[float] = None
+    in_: str = Field(alias="in")
+class Fill(_Op):
+    op: Literal["fill"]; r: int; c: int; label: str
+    in_: str = Field(alias="in")
+class Dequeue(_Op):
+    op: Literal["dequeue"]
     in_: str = Field(alias="in")
 class Code(_Op):
     op: Literal["code"]; id: str; lines: list[str]; title: Optional[str] = None
@@ -24,7 +36,7 @@ class Remove(_Op):
     op: Literal["remove"]; id: str; list: Optional[str] = None
     in_: Optional[str] = Field(default=None, alias="in")
 class Set(_Op):
-    op: Literal["set"]; id: str; label: str
+    op: Literal["set"]; id: str; label: str; end: Optional[bool] = None
 class Swap(_Op):
     op: Literal["swap"]; a: str; b: str
     in_: Optional[str] = Field(default=None, alias="in")
@@ -60,7 +72,7 @@ class Insert(_Op):
 
 
 Op = Annotated[
-    Union[New, Add, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ListNew, Insert],
+    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ListNew, Insert],
     Field(discriminator="op"),
 ]
 _op = TypeAdapter(Op)
@@ -77,6 +89,9 @@ def clean_beat(raw) -> list | None:
             continue
         try:
             if isinstance(part, dict):
+                for k in ("rowLabels", "colLabels"):
+                    if isinstance(part.get(k), list):
+                        part = {**part, k: [str(x) for x in part[k]]}
                 for k in ("label", "w"):  # numbers are fine, the board shows text
                     if isinstance(part.get(k), (int, float)) and not isinstance(part.get(k), bool):
                         part = {**part, k: str(part[k])}
@@ -85,6 +100,10 @@ def clean_beat(raw) -> list | None:
                 dumped["target"] = None  # explicit null = remove the marker
             if dumped["op"] == "line" and "n" not in dumped:
                 dumped["n"] = None  # clear the cursor
+            if dumped["op"] == "new":
+                for k in ("rowLabels", "colLabels"):
+                    if k in dumped:
+                        dumped[k] = [str(x)[:6] for x in dumped[k][:10]]
             if dumped["op"] == "code":
                 dumped["lines"] = [l[:48] for l in dumped["lines"][:12]]
             out.append(dumped)

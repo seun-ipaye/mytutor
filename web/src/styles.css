@@ -21,8 +21,19 @@ button:disabled { opacity: .45; cursor: default; }
 .board { flex: 1; display: flex; padding: 0 20px 20px; min-height: 0; }
 .paper { width: 100%; height: 100%; background: var(--paper); border-radius: 6px; box-shadow: 0 1px 0 #d8d0bf, 0 8px 24px rgba(60, 50, 30, .08); }
 .hand { font-family: "Caveat", cursive; font-weight: 500; fill: var(--ink); }
-.write-in { clip-path: inset(0 100% 0 0); animation-name: write; animation-timing-function: linear; animation-fill-mode: forwards; }
-@keyframes write { to { clip-path: inset(0 0 0 0); } }
+/* negative insets: handwriting glyphs (Caveat's 3, 7, 9…) overhang their box; inset(0) would slice them off */
+.write-in { clip-path: inset(-40% 100% -40% -10%); animation-name: write; animation-timing-function: linear; animation-fill-mode: forwards; }
+@keyframes write { to { clip-path: inset(-40% -25% -40% -10%); } }
+.instant .write-in { animation: none; clip-path: none; }
+.instant .pop { animation: none; transform: scale(1); }
+/* board wipe: the old drawing is erased left to right while an eraser sweeps across */
+.wipe-layer { position: absolute; inset: 0 20px 20px; pointer-events: none; animation: wipe 900ms ease-in-out forwards; }
+.wipe-layer .paper { box-shadow: none; }
+@keyframes wipe { from { clip-path: inset(0 0 0 0); } to { clip-path: inset(0 0 0 100%); } }
+.eraser { position: absolute; top: 10px; bottom: 30px; width: 54px; left: 0; pointer-events: none; border-radius: 12px;
+  background: linear-gradient(90deg, #c9b79a, #e8dcc4 40%, #d9c9ac); box-shadow: 0 4px 14px rgba(60, 50, 30, .25);
+  animation: eraser 900ms ease-in-out forwards; }
+@keyframes eraser { from { left: 0; opacity: 1; } 92% { opacity: 1; } to { left: calc(100% - 54px); opacity: 0; } }
 .pop { transform-box: fill-box; transform-origin: center; transform: scale(0); animation: pop .15s ease-out forwards; }
 @keyframes pop { to { transform: scale(1); } }
 .placed { transition: transform 450ms cubic-bezier(.5, 0, .3, 1), opacity 350ms; }

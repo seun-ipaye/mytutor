@@ -1,6 +1,6 @@
 import { useMemo } from "react";
-import { CODE, ELEM, stackWalls, TOP_PAD } from "../scene/kits";
-import { layout } from "../scene/layout";
+import { CHART, CODE, ELEM, GRID, HASH, HEAP, IV, QUEUE, stackWalls, TOP_PAD } from "../scene/kits";
+import { entryW, layout } from "../scene/layout";
 import { ELEM_DRAW_MS, SLIDE_MS, type Box, type ElemItem, type Item, type Kind, type Point, type Scene, type Struct } from "../scene/types";
 import { arrow, box, line, loop, rng } from "./sketch";
 import { Stroke } from "./Stroke";
@@ -40,7 +40,7 @@ export function Board({ scene }: { scene: Scene }) {
         switch (it.kind) {
           case "elem": {
             const b = boxOf(it.id), kind = L.kindOf.get(it.id) ?? kindOfStruct(scene, it);
-            return b && <Placed key={it.id} at={b} className={cls}><ElemView item={it} kind={kind} /></Placed>;
+            return b && <Placed key={it.id} at={b} className={cls}><ElemView item={it} kind={kind} size={b} /></Placed>;
           }
           case "label": {
             const b = boxOf(it.target), kind = L.kindOf.get(it.target);
@@ -113,13 +113,171 @@ function StructFrame({ s, at, boxes, settle, elems }: {
           if (!a || !c) return null;
           const key = `${p}>${id}@${Math.round(a.x)},${Math.round(c.x)},${Math.round(c.y)}`;
           const from = towards(a, center(c), a.w / 2 + 2), to = towards(c, center(a), c.w / 2 + 2);
-          return <g key={key}><Stroke points={line(from, to, rng(key), 1)} delay={settle(id)} duration={300} size={3} /></g>;
+          const via = it?.kind === "elem" ? it.via : undefined, mid = { x: (from.x + to.x) / 2, y: (from.y + to.y) / 2 };
+          const side = c.x < a.x ? -1 : 1; // letter sits on the outer side of the edge
+          return (
+            <g key={key + (via ?? "")}>
+              <Stroke points={line(from, to, rng(key), 1)} delay={settle(id)} duration={300} size={3} />
+              {via && <Handwriting x={mid.x + side * 14} y={mid.y - 6} text={via} size={26} delay={settle(id) + 200} color="var(--pointer)" />}
+            </g>
+          );
         })}
       </g>
     );
   }
 
   if (s.kind === "graph") return <g>{title}</g>; // edges are items, drawn with the vertices
+
+  if (s.kind === "heap") {
+    // tree edges by index (parent of i is (i-1)/2), and the array view: cells + indices, values slide on swaps
+    const cells = Math.max(n, 4);
+    return (
+      <g>
+        {title}
+        {s.elems.slice(1).map((id, k) => {
+          const i = k + 1, p = s.elems[(i - 1) >> 1], a = boxes.get(p)!, c = boxes.get(id)!;
+          const key = `${s.id}:e${i}@${Math.round(a.x)},${Math.round(c.x)},${Math.round(c.y)}`; // by slot: survives swaps
+          return <g key={key}><Stroke points={line(towards(a, center(c), a.w / 2 + 2), towards(c, center(a), c.w / 2 + 2), rng(key), 1)} delay={settle(id)} duration={300} size={3} /></g>;
+        })}
+        {Array.from({ length: cells }, (_, i) => {
+          const b = boxes.get(`${s.id}:a${i}`)!;
+          return (
+            <g key={`${s.id}:a${i}`}>
+              <Stroke points={box(b.x, b.y, b.w, b.h, rng(`${s.id}:a${i}`))} duration={300} size={2.5} />
+              <Handwriting x={b.x + b.w / 2} y={b.y + b.h + 16} text={String(i)} size={18} muted delay={200} />
+            </g>
+          );
+        })}
+        {[...s.elems].sort().map((id) => { // fixed DOM order: a swap slides values instead of re-writing them
+          const i = s.elems.indexOf(id), it = elems.get(id), b = boxes.get(`${s.id}:a${i}`)!;
+          return it?.kind === "elem" && (
+            <Placed key={`${id}#a`} at={b}><Handwriting key={it.label} x={HEAP.cell / 2} y={HEAP.cell / 2} text={it.label} size={28} delay={settle(id) - 400} /></Placed>
+          );
+        })}
+      </g>
+    );
+  }
+
+  if (s.kind === "intervals") {
+    // a number line under the bars, with a tick at each step (at most ~10 ticks)
+    const ax = boxes.get(`${s.id}:axis`)!, lo = s.min ?? 0, hi = s.max ?? 10, span = hi - lo || 1;
+    const step = [1, 2, 5, 10, 20, 50, 100].find((k) => span / k <= 10) ?? Math.ceil(span / 10);
+    const ticks: number[] = [];
+    for (let v = Math.ceil(lo / step) * step; v <= hi; v += step) ticks.push(v);
+    const r = rng(`${s.id}:axis`);
+    return (
+      <g>
+        {title}
+        <g key={`axis@${ax.y}`}>
+          <Stroke points={line({ x: ax.x - 8, y: ax.y }, { x: ax.x + ax.w + 8, y: ax.y }, r, 0.8)} duration={400} size={3} />
+          {ticks.map((v) => {
+            const x = ax.x + ((v - lo) / span) * ax.w;
+            return (
+              <g key={v}>
+                <Stroke points={line({ x, y: ax.y - 6 }, { x, y: ax.y + 6 }, r, 0.3)} delay={300} duration={80} size={2.5} />
+                <Handwriting x={x} y={ax.y + 22} text={String(v)} size={20} muted delay={350} />
+              </g>
+            );
+          })}
+        </g>
+      </g>
+    );
+  }
+
+  if (s.kind === "chart") {
+    // axes: time up, input size n along the bottom
+    const p = boxes.get(`${s.id}:plot`)!, r = rng(`${s.id}:axes`);
+    return (
+      <g>
+        {title}
+        <Stroke points={line({ x: p.x, y: p.y + p.h }, { x: p.x, y: p.y - 6 }, r, 0.6)} duration={350} size={3} />
+        <Stroke points={line({ x: p.x, y: p.y + p.h }, { x: p.x + p.w + 6, y: p.y + p.h }, r, 0.6)} delay={300} duration={350} size={3} />
+        <Handwriting x={p.x - 30} y={p.y + 10} text="time" size={22} muted delay={500} />
+        <Handwriting x={p.x + p.w} y={p.y + p.h + 22} text="n" size={24} muted delay={550} />
+      </g>
+    );
+  }
+
+  if (s.kind === "queue") {
+    // an open-ended pipe: rails above and below, "front" under the first cell, "back" under the last
+    const cw = ELEM.queue.w, cells = Math.max(n + 1, QUEUE.minCells), x0 = at.x + QUEUE.left - 12, x1 = at.x + QUEUE.left + cells * cw;
+    const top = at.y + TOP_PAD + 2, bottom = top + ELEM.queue.h + 12, r = rng(`${s.id}:rails:${cells}`);
+    const first = s.elems[0], last = s.elems[n - 1], fb = first ? boxes.get(first) : undefined, lb = last ? boxes.get(last) : undefined;
+    return (
+      <g>
+        {title}
+        <g key={`rails@${cells}`}>
+          <Stroke points={line({ x: x0, y: top }, { x: x1, y: top }, r, 1)} duration={350} size={3} />
+          <Stroke points={line({ x: x0, y: bottom }, { x: x1, y: bottom }, r, 1)} delay={150} duration={350} size={3} />
+        </g>
+        {fb && (
+          <g key={`front@${first}`} className="placed" style={{ transform: `translate(${fb.x + fb.w / 2}px, ${bottom + 26}px)` }}>
+            <Handwriting x={0} y={0} text={n === 1 ? "front / back" : "front"} size={24} delay={settle(first)} color="var(--pointer)" />
+          </g>
+        )}
+        {lb && n > 1 && (
+          <g key={`back@${last}`} className="placed" style={{ transform: `translate(${lb.x + lb.w / 2}px, ${bottom + 26}px)` }}>
+            <Handwriting x={0} y={0} text="back" size={24} delay={settle(last)} color="var(--pointer)" />
+          </g>
+        )}
+      </g>
+    );
+  }
+
+  if (s.kind === "hash") {
+    // numbered buckets down the left; each bucket's chain: bucket -> entry -> entry
+    const nb = s.buckets ?? 5;
+    const chains: string[][] = Array.from({ length: nb }, () => []);
+    for (const id of s.elems) {
+      const it = elems.get(id);
+      if (it?.kind === "elem") chains[it.bucket ?? 0]?.push(id);
+    }
+    return (
+      <g>
+        {title}
+        {Array.from({ length: nb }, (_, b) => {
+          const bb = boxes.get(`${s.id}:b${b}`)!;
+          return (
+            <g key={`${s.id}:b${b}`}>
+              <Handwriting x={bb.x - 14} y={bb.y + bb.h / 2} text={String(b)} size={22} anchor="middle" muted delay={b * 60} />
+              <Stroke points={box(bb.x, bb.y, bb.w, bb.h, rng(`${s.id}:b${b}`))} delay={b * 60} duration={300} size={3} />
+              {!chains[b].length && <Stroke points={line({ x: bb.x + 12, y: bb.y + bb.h - 10 }, { x: bb.x + bb.w - 12, y: bb.y + 10 }, rng(`${s.id}:e${b}`), 0.5)} delay={b * 60 + 300} duration={150} size={2} color="var(--muted, #8a8372)" />}
+              {[`${s.id}:b${b}`, ...chains[b]].slice(0, -1).map((from, k) => {
+                const to = chains[b][k], a = boxes.get(from)!, c = boxes.get(to)!;
+                const key = `${from}>${to}@${Math.round(a.x)},${Math.round(c.x)}`;
+                return <Arrow key={key} seed={key} from={{ x: a.x + a.w + 6, y: a.y + a.h / 2 }} to={{ x: c.x - 6, y: c.y + c.h / 2 }} delay={settle(to)} />;
+              })}
+            </g>
+          );
+        })}
+      </g>
+    );
+  }
+
+  if (s.kind === "grid") {
+    // the whole table is ruled up front; filled cells are elements written into it
+    const R = s.rows ?? 3, C = s.cols ?? 3, cw = ELEM.grid.w, ch = ELEM.grid.h;
+    const c00 = boxes.get(`${s.id}[0][0]`)!, x0 = c00.x, y0 = c00.y, x1 = x0 + C * cw, y1 = y0 + R * ch, r = rng(`${s.id}:grid`);
+    return (
+      <g>
+        {title}
+        <g key={`rules@${R}x${C}`}>
+          {Array.from({ length: R + 1 }, (_, i) => (
+            <Stroke key={`h${i}`} points={line({ x: x0, y: y0 + i * ch }, { x: x1, y: y0 + i * ch }, r, 0.8)} delay={i * 50} duration={250} size={2.5} />
+          ))}
+          {Array.from({ length: C + 1 }, (_, j) => (
+            <Stroke key={`v${j}`} points={line({ x: x0 + j * cw, y: y0 }, { x: x0 + j * cw, y: y1 }, r, 0.8)} delay={(R + 1) * 50 + j * 50} duration={250} size={2.5} />
+          ))}
+        </g>
+        {(s.colLabels ?? []).slice(0, C).map((t, j) => (
+          <Handwriting key={`cl${j}:${t}`} x={x0 + j * cw + cw / 2} y={y0 - GRID.headH / 2} text={t} size={24} muted delay={300 + j * 60} />
+        ))}
+        {(s.rowLabels ?? []).slice(0, R).map((t, i) => (
+          <Handwriting key={`rl${i}:${t}`} x={x0 - GRID.headW / 2} y={y0 + i * ch + ch / 2} text={t} size={24} muted delay={300 + i * 60} />
+        ))}
+      </g>
+    );
+  }
 
   if (s.kind === "code") {
     const lines = s.lines ?? [], cur = s.cursor;
@@ -139,7 +297,7 @@ function StructFrame({ s, at, boxes, settle, elems }: {
           const indent = ln.length - ln.trimStart().length;
           return (
             <Handwriting key={`${i}:${ln}`} x={at.x + CODE.pad + indent * CODE.charW} y={at.y + TOP_PAD + i * CODE.lineH + CODE.lineH / 2}
-              text={ln.trimStart()} size={24} anchor="start" delay={i * 140} className="code" />
+              text={ln.trimStart()} size={CODE.font} anchor="start" delay={i * 140} className="code" />
           );
         })}
       </g>
@@ -154,15 +312,27 @@ function StructFrame({ s, at, boxes, settle, elems }: {
         <Placed key={nullId} at={boxes.get(nullId)!}><NullBox id={nullId} /></Placed>
         {s.elems.slice(0, 1).map((first) => (
           <Placed key={`head@${first}`} at={boxes.get(first)!}>
-            <Handwriting x={(ELEM.list.w * 0.62) / 2} y={ELEM.list.h + 36} text="head" size={30} delay={settle(first)} />
+            <Handwriting x={(ELEM.list.w * 0.62) / 2} y={ELEM.list.h + 36} text={s.doubly && n === 1 ? "head / tail" : "head"} size={30} delay={settle(first)} />
           </Placed>
         ))}
         {chain.slice(0, -1).map((from, i) => {
           const to = chain[i + 1], a = boxes.get(from)!, b = boxes.get(to)!;
           const key = `${from}>${to}@${Math.round(a.x)},${Math.round(b.x)}`;
-          const origin = { x: a.x + a.w * 0.81, y: a.y + a.h / 2 }, inlet = { x: b.x, y: b.y + b.h / 2 };
+          const fy = s.doubly ? 0.34 : 0.5;
+          const origin = { x: a.x + a.w * 0.81, y: a.y + a.h * fy }, inlet = { x: b.x, y: b.y + b.h * fy };
           return <Arrow key={key} seed={key} from={{ x: origin.x + 6, y: origin.y }} to={{ x: inlet.x - 6, y: inlet.y }} delay={settle(from, to)} />;
         })}
+        {s.doubly && s.elems.slice(1).map((id, i) => {
+          // prev pointers: each node back to the one before it, under the next arrows
+          const prev = s.elems[i], a = boxes.get(prev)!, b = boxes.get(id)!;
+          const key = `${id}<${prev}@${Math.round(a.x)},${Math.round(b.x)}`;
+          return <Arrow key={key} seed={key} from={{ x: b.x - 6, y: b.y + b.h * 0.7 }} to={{ x: a.x + a.w + 6, y: a.y + a.h * 0.7 }} delay={settle(prev, id) + 300} />;
+        })}
+        {s.doubly && n > 1 && s.elems.slice(-1).map((last) => (
+          <Placed key={`tail@${last}`} at={boxes.get(last)!}>
+            <Handwriting x={(ELEM.list.w * 0.62) / 2} y={ELEM.list.h + 36} text="tail" size={30} delay={settle(last)} />
+          </Placed>
+        ))}
       </g>
     );
   }
@@ -203,17 +373,52 @@ function Placed({ at, children, className }: { at: Point; children: React.ReactN
   return <g className={`placed ${className ?? ""}`} style={{ transform: `translate(${at.x}px, ${at.y}px)` }}>{children}</g>;
 }
 
-function ElemView({ item, kind }: { item: ElemItem; kind: Kind }) {
-  const rand = rng(item.id), { w, h } = ELEM[kind];
-  const round = kind === "tree" || kind === "graph";
+function ElemView({ item, kind, size }: { item: ElemItem; kind: Kind; size?: Box }) {
+  const rand = rng(item.id), h = size?.h ?? ELEM[kind].h, w = kind === "hash" ? entryW(item.label) : size?.w ?? ELEM[kind].w;
+  const round = kind === "tree" || kind === "graph" || kind === "heap";
   const shade = item.visited && (round
     ? <circle cx={w / 2} cy={h / 2} r={w / 2 - 3} fill="var(--marker-soft)" className="pop" />
     : <rect x={3} y={3} width={w - 6} height={h - 6} rx={4} fill="var(--marker-soft)" className="pop" />);
+  if (kind === "vars") { // name = value; the previous value stays, crossed out
+    const nameW = (item.name ?? item.id).length * 15 + 10, prevW = item.prev ? item.prev.length * 15 + 18 : 0;
+    return (
+      <g>
+        <Handwriting x={0} y={h / 2} text={`${item.name ?? item.id} =`} size={30} anchor="start" />
+        {item.prev && (
+          <g key={`prev:${item.prev}`}>
+            <Handwriting x={nameW + 22} y={h / 2} text={item.prev} size={28} anchor="start" muted />
+            <Stroke points={line({ x: nameW + 16, y: h / 2 + 2 }, { x: nameW + 22 + prevW - 12, y: h / 2 - 2 }, rng(item.id + item.prev), 0.4)} delay={150} duration={200} size={3} color="var(--pointer)" />
+          </g>
+        )}
+        <Handwriting key={item.label} x={nameW + 22 + prevW} y={h / 2} text={item.label} size={30} anchor="start" delay={item.prev ? 350 : 0} color={item.prev ? "var(--pointer)" : undefined} />
+      </g>
+    );
+  }
+  if (kind === "intervals") { // a bar along the number line, its label inside
+    return (
+      <g>
+        {shade}
+        <Stroke points={box(0, 0, w, h, rand)} duration={Math.min(700, 200 + w)} size={3} />
+        <rect x={2} y={2} width={Math.max(0, w - 4)} height={h - 4} rx={4} fill="var(--marker-soft)" className="pop" style={{ animationDelay: "300ms" }} />
+        <Handwriting x={w / 2} y={h / 2} text={item.label} size={22} delay={300} />
+      </g>
+    );
+  }
+  if (kind === "chart") return <Curve item={item} w={w} h={h} />;
+  if (kind === "grid") { // the table is already ruled: just write the value in (shaded if visited)
+    return (
+      <g>
+        {shade}
+        <Handwriting key={item.label} x={w / 2} y={h / 2} text={item.label} size={28} />
+      </g>
+    );
+  }
   if (round) {
     return (
       <g>
         {shade}
         <Stroke points={loop(w / 2, h / 2, w / 2, h / 2, rand, 1.04)} duration={450} />
+        {item.end && <Stroke key="end" points={loop(w / 2, h / 2, w / 2 - 6, h / 2 - 6, rng(item.id + "end"), 1.04)} delay={350} duration={350} size={2.5} />}
         <Handwriting key={item.label} x={w / 2} y={h / 2 + 1} text={item.label} size={30} delay={400} />
       </g>
     );
@@ -311,7 +516,7 @@ function edgePoint(b: Box, p: Point): Point {
 }
 
 function Handwriting({ x, y, text, size, delay = 0, anchor = "middle", muted, color, className = "" }: {
-  x: number; y: number; text: string; size: number; delay?: number; anchor?: "start" | "middle"; muted?: boolean; color?: string; className?: string;
+  x: number; y: number; text: string; size: number; delay?: number; anchor?: "start" | "middle" | "end"; muted?: boolean; color?: string; className?: string;
 }) {
   return (
     <text x={x} y={y} fontSize={size} textAnchor={anchor} dominantBaseline="central" className={`hand write-in ${muted ? "muted" : ""} ${className}`}
@@ -322,3 +527,43 @@ function Handwriting({ x, y, text, size, delay = 0, anchor = "middle", muted, co
 }
 
 export type { Item };
+
+/** Growth curves for the chart kit. Same scale for all, so they compare: n runs 0..CHART.n, time 0..CHART.yMax. */
+const GROWTH: Record<string, (n: number) => number> = {
+  "1": () => 1, "log n": (n) => Math.log2(Math.max(n, 1)), "sqrt n": (n) => Math.sqrt(n), n: (n) => n,
+  "n log n": (n) => n * Math.log2(Math.max(n, 1)), "n^2": (n) => n * n, "n^3": (n) => n ** 3, "2^n": (n) => 2 ** n,
+  "n!": (n) => { let f = 1; for (let k = 2; k <= Math.round(n); k++) f *= k; return n < 1 ? 1 : f * (n - Math.floor(n) + 1); },
+};
+export function growthKey(label: string) {
+  const t = label.toLowerCase().replace(/^o\s*\(?|\)$/g, "").replace(/²/g, "^2").replace(/³/g, "^3").replace(/√\s*n/g, "sqrt n")
+    .replace(/\s*\*\s*/g, " ").replace(/\s+/g, " ").replace(/nlogn/, "n log n").replace(/logn/, "log n").trim();
+  return GROWTH[t] ? t : null;
+}
+
+const PRETTY: Record<string, string> = { "n^2": "n²", "n^3": "n³", "2^n": "2ⁿ", "sqrt n": "√n" };
+
+function Curve({ item, w, h }: { item: ElemItem; w: number; h: number }) {
+  const key = growthKey(item.label), f = key ? GROWTH[key] : null;
+  if (!f) return <Handwriting x={w / 2} y={h / 2} text={`? ${item.label}`} size={22} muted />;
+  const pts: Point[] = [];
+  for (let k = 0; k <= 80; k++) {
+    const n = (k / 80) * CHART.n, y = f(n);
+    if (y > CHART.yMax) { // stop where it leaves the top of the chart
+      pts.push({ x: (n / CHART.n) * w, y: 0 });
+      break;
+    }
+    pts.push({ x: (n / CHART.n) * w, y: h - (y / CHART.yMax) * h });
+  }
+  const end = pts[pts.length - 1], wob = rng(item.id);
+  // labels: pretty superscripts; steep curves that leave the top get their label to the LEFT of the exit (so 2ⁿ and
+  // n² don't collide), and the flat "1" writes under its line (so it doesn't sit on log n)
+  const text = PRETTY[key!] ?? item.label, steep = key === "2^n" || key === "n!" || key === "n^3";
+  const lx = steep ? end.x - 6 : Math.min(end.x + 8, w + 4), ly = key === "1" ? end.y + 14 : Math.max(end.y - 12, 10);
+  const drawn = pts.map((p) => ({ x: p.x + (wob() - 0.5) * 1.5, y: p.y + (wob() - 0.5) * 1.5 }));
+  return (
+    <g>
+      <Stroke points={drawn} duration={900} size={3.5} color={item.visited ? "var(--pointer)" : undefined} />
+      <Handwriting x={lx} y={ly} text={text} size={24} anchor={steep ? "end" : "start"} delay={850} />
+    </g>
+  );
+}

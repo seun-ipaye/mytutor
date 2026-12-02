@@ -1,14 +1,19 @@
-import { useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useState } from "react";
 import { getStroke } from "perfect-freehand";
 import type { Point } from "../scene/types";
+
+/** Inside <Instant>, strokes appear fully drawn (the board being wiped is a snapshot, not a redraw). */
+export const Instant = createContext(false);
 
 /** Draws a freehand stroke progressively, like a pen moving along the points. */
 export function Stroke({ points, delay = 0, duration = 500, size = 4, color = "var(--ink)" }: {
   points: Point[]; delay?: number; duration?: number; size?: number; color?: string;
 }) {
-  const [t, setT] = useState(0);
+  const instant = useContext(Instant);
+  const [t, setT] = useState(instant ? 1 : 0);
 
   useEffect(() => {
+    if (instant) return;
     let raf = 0;
     const start = performance.now() + delay;
     const tick = (now: number) => {

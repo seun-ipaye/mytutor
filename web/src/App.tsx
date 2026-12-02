@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from "react";
 import { Board } from "./render/Board";
-import { apply, emptyScene } from "./scene/reducer";
-import { planGraphs, resetGraphPlan } from "./scene/layout";
-import type { Op, Scene } from "./scene/types";
+import { apply, emptyScene, normalize } from "./scene/reducer";
+import { layout, PAGE, planGraphs, resetGraphPlan } from "./scene/layout";
+import { Instant } from "./render/Stroke";
+import type { AnyOp, Op, Scene } from "./scene/types";
 import { LessonPlayer, type Playhead } from "./lesson/player";
 import type { Beat } from "./lesson/types";
 import { linkedListLesson } from "./lesson/linkedLists";
-import { graphDemo, kitsDemo, treeDemo } from "./lesson/kitsDemo";
+import { graphDemo, kitsDemo, moreDemo, tablesDemo, treeDemo } from "./lesson/kitsDemo";
 import { describeScene } from "./lesson/describe";
 import { Caption } from "./lesson/Caption";
 import { useSession } from "./useSession";
@@ -19,8 +20,29 @@ import { Timings } from "./dev/Timings";
 
 const DEV = new URLSearchParams(location.search).has("dev");
 
+
+/** Structures that upcoming ops still refer to (directly with "in", or through one of their elements). */
+function stillNeeded(scene: Scene, ops: AnyOp[]): Set<string> {
+  const owner = new Map(scene.structs.flatMap((s) => s.elems.map((e) => [e, s.id] as const)));
+  const keep = new Set<string>();
+  const ref = (v: unknown) => {
+    if (typeof v !== "string") return;
+    const base = v.split(/[:[]/)[0]; // "H:b2" -> H, "D[1][2]" -> D
+    if (scene.structs.some((s) => s.id === v || s.id === base)) keep.add(scene.structs.find((s) => s.id === v || s.id === base)!.id);
+    const o = owner.get(v);
+    if (o) keep.add(o);
+  };
+  for (const op of ops) for (const k of ["in", "id", "target", "from", "to", "a", "b", "parent"]) ref((op as Record<string, unknown>)[k]);
+  return keep;
+}
+
 export default function App() {
-  const [scene, setScene] = useState<Scene>(emptyScene);
+  const [scene, setSceneState] = useState<Scene>(emptyScene);
+  // the board as of the last op, updated synchronously (several ops can fire before React re-renders)
+  const live = useRef<Scene>(emptyScene);
+  const setScene = (s: Scene) => { live.current = s; setSceneState(s); };
+  // the board being wiped: a frozen snapshot erased left-to-right on top of the new page
+  const [wipe, setWipe] = useState<{ scene: Scene; key: number } | null>(null);
   const [head, setHead] = useState<Playhead>({ status: "idle", beat: 0, total: 0, char: 0, text: "" });
   const [question, setQuestion] = useState("How do linked lists work?");
   const [error, setError] = useState<string | null>(null);
@@ -38,6 +60,34 @@ export default function App() {
   // every request gets a stream id; replies from superseded requests are ignored
   const sid = useRef(0);
   const topic = useRef("");
+  /**
+   * One op onto the board. The board doesn't zoom out to make room: if a NEW structure won't fit on the page,
+   * the old drawing is wiped (eraser animation) and the new structure starts a clean page, title kept.
+   * The model's own "clear" gets the same eraser.
+   */
+  function step(cur: Scene, raw: AnyOp): Scene {
+    const next = apply(cur, raw), op = normalize(raw);
+    if (!op) return next;
+    const hasInk = cur.items.some((i) => !i.erasing) || cur.structs.length > 0;
+    if (op.op === "clear" && hasInk) setWipe({ scene: cur, key: performance.now() });
+    if ((op.op === "new" || op.op === "code") && cur.structs.length && !cur.structs.some((x) => x.id === op.id)) {
+      const fits = (s: Scene) => { const { size } = layout(s, true); return size.w <= PAGE.w && size.h <= PAGE.h; };
+      if (!fits(next)) {
+        // wipe only what the rest of the lesson never touches again; if everything is still needed, let it zoom
+        const keep = stillNeeded(cur, player.current?.upcomingOps() ?? []);
+        const kept = cur.structs.filter((x) => keep.has(x.id));
+        if (kept.length < cur.structs.length) {
+          const ids = new Set(kept.flatMap((x) => x.elems));
+          const items = cur.items.filter((i) => !i.erasing && (i.kind === "text" ? i.at === "title" : i.kind === "elem" ? ids.has(i.id)
+            : i.kind === "edge" ? keep.has(i.struct) : ids.has(i.kind === "arrow" ? i.from : i.target)));
+          setWipe({ scene: cur, key: performance.now() });
+          return apply({ items, structs: kept }, op);
+        }
+      }
+    }
+    return next;
+  }
+
   const sceneRef = useRef(scene);
   sceneRef.current = scene;
   // the board as it will be once every received beat has played; graphs are laid out for that end state
@@ -60,7 +110,7 @@ export default function App() {
 
   useEffect(() => {
     const p = new LessonPlayer(
-      (op) => { timing.markAfter("ink", "beat"); setScene((s) => apply(s, op)); },
+      (op) => { timing.markAfter("ink", "beat"); setScene(step(live.current, op)); },
       () => setScene(emptyScene),
       setHead,
       () => { timing.mark("sound"); timing.mark("answer"); },
@@ -245,6 +295,8 @@ export default function App() {
           <button onClick={() => scripted(kitsDemo, "binary search and stacks")} title="Array + pointers + stack, no model calls">Kits demo</button>
           <button onClick={() => scripted(treeDemo, "binary search trees")} title="Tree + code panel, no model calls">Tree demo</button>
           <button onClick={() => scripted(graphDemo, "graphs and breadth-first search")} title="Graph + queue, no model calls">Graph demo</button>
+          <button onClick={() => scripted(tablesDemo, "queues, hash tables and grids")} title="Queue, hash table, grid, no model calls">Tables demo</button>
+          <button onClick={() => scripted(moreDemo, "heaps, variables, tries, intervals and big O")} title="Heap, variables, doubly list, trie, intervals, chart">More demo</button>
           <span className="beat">{head.total ? `beat ${Math.min(head.beat + 1, head.total)}/${head.total}` : ""}</span>
           {engine && <span className={`status ${engine === "elevenlabs" ? "open" : ""}`}>{engine}</span>}
           <span className={`status ${status}`}>{status}</span>
@@ -254,6 +306,14 @@ export default function App() {
       {DEV && <Timings />}
       <main className="board">
         <Board scene={scene} />
+        {wipe && (
+          <>
+            <div key={wipe.key} className="wipe-layer" onAnimationEnd={(e) => e.target === e.currentTarget && setWipe(null)}>
+              <Instant.Provider value={true}><div className="instant" style={{ width: "100%", height: "100%" }}><Board scene={wipe.scene} /></div></Instant.Provider>
+            </div>
+            <div key={`e${wipe.key}`} className="eraser" />
+          </>
+        )}
         <Caption p={head} />
         {heard !== null && (
           <div className="heard">

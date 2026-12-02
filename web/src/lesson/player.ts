@@ -82,6 +82,14 @@ export class LessonPlayer {
     return this.beats.length > 0;
   }
 
+  /** Every drawing op that hasn't fired yet: the rest of this beat, later beats, and any parked lesson. */
+  upcomingOps(): Op[] {
+    const cur = this.beats[this.beat];
+    const rest = cur ? cur.cues.filter((_, i) => !this.fired.has(i)).map((c) => c.op) : [];
+    const later = [...this.beats.slice(this.beat + 1), ...(this.held ?? [])].flatMap((b) => b.cues.map((c) => c.op));
+    return [...rest, ...later];
+  }
+
   /** What's been said so far and what was coming next — context for the model when interrupted. */
   transcript(): { said: string; upcoming: string } {
     const cur = this.beats[this.beat];
