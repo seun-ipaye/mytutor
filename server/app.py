@@ -69,6 +69,7 @@ async def session(ws: WebSocket):
       {"type":"ask", sid, question, predrawn?}                       -> beat* , done
       {"type":"interrupt", sid, question, topic, said, upcoming, board}
                                                             -> beat* , then{resume|replan, bridge} , [beat* if replan] , done
+                                                            or then{switch, ask} , beat* (fresh lesson) , done
       {"type":"cancel"}
     """
     await ws.accept()
@@ -121,7 +122,11 @@ async def session(ws: WebSocket):
             decision = decision or {"then": "resume", "bridge": ""}
             print(f"[tutor] interrupt {q!r} -> {decision}", flush=True)
             await send(sid, type="then", **decision)
-            if decision["then"] == "replan" and budget.take():
+            if decision["then"] == "switch" and budget.take():  # a different topic: teach it fresh, the old lesson stays parked
+                async for beat in lesson(q):
+                    n += 1
+                    await send(sid, type="beat", beat=beat)
+            elif decision["then"] == "replan" and budget.take():
                 async for beat in continuation(q, topic, said, board, aside_beats):
                     n += 1
                     await send(sid, type="beat", beat=beat)

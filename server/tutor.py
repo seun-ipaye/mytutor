@@ -247,11 +247,15 @@ Respond like a real tutor who just got interrupted mid-sentence:
   highlight or label existing elements, add elements if it helps show the answer. New ids must start with "q" (e.g. "q_h1").
 - If you add temporary marks (highlights, labels) just for this answer, erase them in your last beat unless they help later.
 - If the student says they're confused, re-explain the last idea a different way rather than repeating it.
+- EXCEPTION, a different topic: if the student asks about a different data structure or algorithm than "{topic}"
+  (e.g. teaching stacks and they ask how BFS works), output NO beats at all, only this one line:
+  {{"then":"switch","ask":"<short question offering to return, e.g. 'Want me to go back to stacks after this?'>"}}
+  A question about the current topic (even a tangent like "why not use an array here?") is NOT a switch.
 - Then, on its own final line, output exactly one decision object:
   {{"then":"resume","bridge":"<5-10 words leading back, e.g. 'Okay — back to inserting the six.'>"}}
     if the lesson plan above still makes sense after your answer, or
   {{"then":"replan"}}
-    if the question changes direction (new topic, "skip ahead", "show me something else", or your edits made the plan stale).
+    if the question changes direction within this topic ("skip ahead", "show me something else", or your edits made the plan stale).
 """
 
 CONTINUE = """You are teaching: "{topic}". You were interrupted and switched direction.
@@ -275,12 +279,16 @@ def _tail(text: str, n: int = 1800) -> str:
 
 
 async def aside(question: str, topic: str, said: str, upcoming: str, board: str) -> AsyncIterator[tuple[str, object]]:
-    """Answer an interruption. Yields ("beat", beat) ... then ("then", {"then": "resume"|"replan", "bridge"?: str})."""
+    """Answer an interruption. Yields ("beat", beat) ... then ("then", {"then": "resume"|"replan", "bridge"?: str}),
+    or, for a different topic, only ("then", {"then": "switch", "ask": str}): the caller teaches it as a fresh lesson."""
     user = INTERRUPT.format(topic=topic or "(unknown)", said=_tail(said) or "(nothing yet)",
                             upcoming=_tail(upcoming, 1200) or "(nothing — the lesson had finished)",
                             board=board or "(empty)", question=question)
     messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
     async for obj in _objects(messages, "last_aside.txt"):
+        if isinstance(obj, dict) and obj.get("then") == "switch":
+            yield "then", {"then": "switch", "ask": str(obj.get("ask") or "")[:120]}
+            return  # a new topic gets a fresh lesson, not an aside
         if isinstance(obj, dict) and obj.get("then") in ("resume", "replan"):
             yield "then", {"then": obj["then"], "bridge": str(obj.get("bridge") or "")[:120]}
             continue

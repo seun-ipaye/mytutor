@@ -142,6 +142,24 @@ export class LessonPlayer {
     held.forEach((b) => this.pushCompiled(b));
   }
 
+  /** Hand over the parked lesson (to keep for later while a different topic is taught). */
+  takeHeld(): CompiledBeat[] | null {
+    const h = this.held;
+    this.held = null;
+    return h;
+  }
+
+  /** After the current lesson has finished, carry on with a lesson parked earlier, led in by a spoken bridge. */
+  continueWith(held: CompiledBeat[], bridge?: string) {
+    this.halt();
+    this.beats = this.beats.slice(0, this.beat);
+    Object.assign(this, { char: 0, busyUntil: 0, status: "waiting" as Status, streamDone: false });
+    this.fired.clear();
+    this.held = held;
+    this.resume(bridge);
+    this.finish();
+  }
+
   /** Throw away the parked lesson — a new direction is streaming in. */
   dropHeld() {
     this.held = null;

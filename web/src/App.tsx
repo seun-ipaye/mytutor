@@ -16,6 +16,8 @@ import { canListen, Listener } from "./voice/listen";
 import * as timing from "./dev/timing";
 import { matchTopic } from "./lesson/topics";
 import { Predraw } from "./lesson/predraw";
+import { readReply, topicName } from "./lesson/goBack";
+import type { CompiledBeat } from "./lesson/types";
 import { Timings } from "./dev/Timings";
 
 const DEV = new URLSearchParams(location.search).has("dev");
@@ -61,6 +63,13 @@ export default function App() {
   const sid = useRef(0);
   const topic = useRef("");
   /**
+   * A lesson parked by a different-topic question (stacks -> "how does BFS work?"): its board and unspoken beats.
+   * When the new lesson ends the tutor asks `ask`; asking=true means we're waiting for the yes/no.
+   */
+  const parked = useRef<{ topic: string; board: Scene; beats: CompiledBeat[]; ask: string; asking: boolean } | null>(null);
+  const boardAtInterrupt = useRef<Scene>(emptyScene);
+  const interruptQ = useRef("");
+  /**
    * One op onto the board. The board doesn't zoom out to make room: if a NEW structure won't fit on the page,
    * the old drawing is wiped (eraser animation) and the new structure starts a clean page, title kept.
    * The model's own "clear" gets the same eraser.
@@ -103,8 +112,13 @@ export default function App() {
     const p = player.current;
     if (msg.sid !== undefined && msg.sid !== sid.current) return;
     if (msg.type === "beat") { timing.mark("beat"); p?.push(plan(pre.current.fix(msg.beat as Beat))); }
+    else if (msg.type === "then" && msg.then === "switch") switchTopic(String(msg.ask ?? ""));
     else if (msg.type === "then") msg.then === "replan" ? p?.dropHeld() : p?.resume(String(msg.bridge ?? ""));
-    else if (msg.type === "done") p?.finish();
+    else if (msg.type === "done") {
+      const back = parked.current;
+      if (back && !back.asking) { back.asking = true; p?.push([back.ask]); } // "Want me to go back to stacks?"
+      p?.finish();
+    }
     else if (msg.type === "error") setError(String(msg.message));
   });
 
@@ -141,6 +155,7 @@ export default function App() {
 
   function ask(q = question) {
     if (!q.trim() || status !== "open") return;
+    parked.current = null;
     unlockAudio();
     setError(null);
     topic.current = q;
@@ -163,17 +178,56 @@ export default function App() {
     timing.setQuestion(q, "interrupt");
     pre.current.set(null);
     const { said, upcoming } = p.transcript();
+    boardAtInterrupt.current = sceneRef.current;
+    interruptQ.current = q;
+    if (parked.current) parked.current.asking = false; // interrupting the detour: ask again when it ends
     p.interrupt();
     send({ type: "interrupt", sid: ++sid.current, question: q, topic: topic.current, said, upcoming, board: describeScene(sceneRef.current) });
   }
 
+  /** The interruption is a different topic: park the old lesson (board + unspoken rest), wipe, and teach the new one. */
+  function switchTopic(askBack: string) {
+    const beats = player.current?.takeHeld();
+    if (beats?.length) {
+      const old = topic.current;
+      parked.current = { topic: old, board: boardAtInterrupt.current, beats, asking: false,
+        ask: askBack.trim() || `Want me to go back to ${topicName(old)}?` };
+    }
+    topic.current = interruptQ.current;
+    setWipe({ scene: live.current, key: performance.now() });
+    setScene(emptyScene);
+    newPlan(emptyScene);
+  }
+
+  /** "Yes, go back": restore the parked board and carry on where the old lesson stopped. */
+  function goBack() {
+    const back = parked.current;
+    parked.current = null;
+    if (!back || !p) return;
+    timing.cancelTurn();
+    setWipe({ scene: live.current, key: performance.now() });
+    setScene(back.board);
+    newPlan(back.board);
+    topic.current = back.topic;
+    sid.current++; // nothing from the server belongs to this
+    p.continueWith(back.beats, "Okay, back to it.");
+  }
+
   /** A question goes to the current lesson if there is one, otherwise it starts a lesson. */
   function handle(q: string) {
+    const back = parked.current;
+    if (back?.asking) { // we just asked "want me to go back to stacks?"
+      const r = readReply(q, matchTopic(back.topic)?.id);
+      if (r === "yes") return goBack();
+      if (r === "no") { parked.current = null; p?.continueWith([], "Okay, we'll leave it there."); return; }
+      return ask(q); // something else entirely: a new question
+    }
     if (lessonGoing()) interrupt(q);
     else ask(q);
   }
 
   function newTopic() {
+    parked.current = null;
     timing.cancelTurn();
     pre.current.set(null);
     send({ type: "cancel" });
