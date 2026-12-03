@@ -88,6 +88,7 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
   {"op":"write","id":"o1","text":"O(log n)","at":"note"}    short note below everything (max ~3)
   {"op":"erase","id":"h1"}                                  remove any item by id (highlights, labels, notes, elements)
   {"op":"clear"}                                            wipe the board
+  {"op":"clear_ink"}                                        wipe the student's blue sketch (only when they drew one)
 
 Pick the structure that fits: arrays for indexing, searching, sorting, two pointers, sliding windows;
 graphs for graphs, BFS, DFS, Dijkstra, topological sort, union-find (5-7 vertices labelled with LETTERS A..G, never
@@ -213,7 +214,11 @@ def angle() -> str:
 
 INK_NOTE = ("\n\nThe student drew on the board. The attached image is the board right now: your drawing in dark ink, "
             "theirs in BLUE. Look at what they drew and respond to it (say what you see, correct it if it's wrong). "
-            "You can't edit their blue strokes; draw your own version with ops if it helps.")
+            "If they sketched a structure (an array, list, tree, graph, stack...), redraw it properly with ops in your "
+            "first beat or two: the same kind, the same values and the same shape they drew (fixed if it was wrong), "
+            "and say so (\"let me tidy that up\"). Then, in the beat after yours is drawn, add {\"op\":\"clear_ink\"} "
+            "to wipe their sketch and carry on with your clean version. If it isn't a structure (a question mark, "
+            "an arrow at something), don't redraw it: answer what it points at, and leave their ink alone.")
 
 
 def user_msg(text: str, image: str = "") -> dict:

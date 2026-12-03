@@ -74,3 +74,5 @@ header { gap: 16px; }
 .ink-tools button { width: 36px; height: 36px; padding: 0; border-radius: 8px; font-size: 18px; line-height: 1; }
 .ink-tools button.on { background: #2f6fd6; box-shadow: inset 0 0 0 2px #1f4f9e; }
 .ink-tools .ink-ask { width: auto; padding: 0 10px; font-size: 13px; }
+.ink { transition: opacity .6s ease; }
+.ink-fade { opacity: 0; }

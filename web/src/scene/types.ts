@@ -36,7 +36,8 @@ export type Op =
   | { op: "highlight"; id: string; target: string }
   | { op: "write"; id: string; text: string; at?: "title" | "note" }
   | { op: "erase"; id: string }
-  | { op: "clear" };
+  | { op: "clear" }
+  | { op: "clear_ink" }; // the student's sketch: handled by App, the scene doesn't change
 
 /** Pre-kit ops (commit 3–7, scripted lesson) — normalized into the ops above. */
 export type LegacyOp =

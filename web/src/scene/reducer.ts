@@ -28,6 +28,8 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
   switch (op.op) {
     case "clear":
       return emptyScene;
+    case "clear_ink":
+      return scene;
 
     case "new":
       if (scene.structs.some((s) => s.id === op.id)) return scene;
@@ -204,6 +206,6 @@ export function drawDuration(raw: AnyOp): number {
     case "label": case "write": return 250 + op.text.length * 45;
     case "highlight": return 700;
     case "erase": return 450;
-    case "clear": return 0;
+    case "clear": case "clear_ink": return 0;
   }
 }

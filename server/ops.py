@@ -64,6 +64,8 @@ class Erase(_Op):
     op: Literal["erase"]; id: str
 class Clear(_Op):
     op: Literal["clear"]
+class ClearInk(_Op):  # wipe the student's blue sketch (after the tutor has redrawn it properly)
+    op: Literal["clear_ink"]
 # legacy list-only ops (scripted lesson, older prompts)
 class ListNew(_Op):
     op: Literal["list_new"]; list: str; head: Optional[bool] = None
@@ -72,7 +74,7 @@ class Insert(_Op):
 
 
 Op = Annotated[
-    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ListNew, Insert],
+    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ClearInk, ListNew, Insert],
     Field(discriminator="op"),
 ]
 _op = TypeAdapter(Op)

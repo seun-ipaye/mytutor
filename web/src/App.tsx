@@ -48,6 +48,13 @@ export default function App() {
   const [tool, setTool] = useState<Tool>(null);
   const [ink, setInk] = useState<InkStroke[]>([]);
   const pausedByInk = useRef(false);
+  const [inkFading, setInkFading] = useState(false);
+  /** The tutor wipes the student's sketch: it fades out, then it's gone. */
+  const clearInk = () => {
+    if (!inkRef.current.length) return;
+    setInkFading(true);
+    setTimeout(() => { setInk([]); setInkFading(false); }, 600);
+  };
   const inkRef = useRef(ink);
   inkRef.current = ink;
   /** The board + the student's ink as a picture, if they've drawn anything (captured synchronously, rendered async). */
@@ -144,7 +151,11 @@ export default function App() {
 
   useEffect(() => {
     const p = new LessonPlayer(
-      (op) => { timing.markAfter("ink", "beat"); setScene(step(live.current, op)); },
+      (op) => {
+        if (op.op === "clear_ink") return clearInk(); // the tutor has redrawn the student's sketch properly
+        timing.markAfter("ink", "beat");
+        setScene(step(live.current, op));
+      },
       () => setScene(emptyScene),
       setHead,
       () => { timing.mark("sound"); timing.mark("answer"); },
@@ -402,7 +413,7 @@ export default function App() {
             <div key={`e${wipe.key}`} className="eraser" />
           </>
         )}
-        <Ink size={boardSize} tool={tool} strokes={ink} onChange={setInk} onStart={inkStart} />
+        <Ink size={boardSize} tool={tool} fading={inkFading} strokes={ink} onChange={setInk} onStart={inkStart} />
         <div className="ink-tools">
           <button className={tool === "pen" ? "on" : ""} title="Pen (D)" onClick={() => pickTool("pen")}>✏️</button>
           <button className={tool === "eraser" ? "on" : ""} title="Eraser (E)" onClick={() => pickTool("eraser")}>🧽</button>

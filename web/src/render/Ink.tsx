@@ -12,7 +12,8 @@ export type InkStroke = { id: number; pts: [number, number, number][] }; // x, y
 const ERASE_R = 16;
 let nextId = 1;
 
-export function Ink({ size, tool, strokes, onChange, onStart }: {
+export function Ink({ size, tool, strokes, onChange, onStart, fading }: {
+  fading?: boolean; // the tutor is wiping it
   size: { w: number; h: number };
   tool: Tool;
   strokes: InkStroke[];
@@ -62,7 +63,7 @@ export function Ink({ size, tool, strokes, onChange, onStart }: {
   }
 
   return (
-    <svg ref={svg} className={`ink ${tool ? `ink-${tool}` : ""}`} viewBox={`0 0 ${size.w} ${size.h}`}
+    <svg ref={svg} className={`ink ${tool ? `ink-${tool}` : ""} ${fading ? "ink-fade" : ""}`} viewBox={`0 0 ${size.w} ${size.h}`}
       preserveAspectRatio="xMidYMid meet" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}>
       {strokes.map((s) => <path key={s.id} d={inkPath(s.pts)} />)}
       {live && <path d={inkPath(live.pts, false)} />}
