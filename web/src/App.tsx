@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Board } from "./render/Board";
 import { apply, emptyScene, normalize } from "./scene/reducer";
 import { layout, PAGE, planGraphs, resetGraphPlan } from "./scene/layout";
 import { Instant } from "./render/Stroke";
+import { Ink, type InkStroke, type Tool } from "./render/Ink";
 import type { AnyOp, Op, Scene } from "./scene/types";
 import { LessonPlayer, type Playhead } from "./lesson/player";
 import type { Beat } from "./lesson/types";
@@ -42,6 +43,11 @@ export default function App() {
   const [scene, setSceneState] = useState<Scene>(emptyScene);
   // the board as of the last op, updated synchronously (several ops can fire before React re-renders)
   const live = useRef<Scene>(emptyScene);
+  // the student's pen: their strokes sit over the board; drawing pauses the tutor, putting the pen down resumes it
+  const [tool, setTool] = useState<Tool>(null);
+  const [ink, setInk] = useState<InkStroke[]>([]);
+  const pausedByInk = useRef(false);
+  const boardSize = useMemo(() => layout(scene, true).size, [scene]);
   const setScene = (s: Scene) => { live.current = s; setSceneState(s); };
   // the board being wiped: a frozen snapshot erased left-to-right on top of the new page
   const [wipe, setWipe] = useState<{ scene: Scene; key: number } | null>(null);
@@ -226,6 +232,17 @@ export default function App() {
     else ask(q);
   }
 
+  /** Pen/eraser touched the board: the tutor stops talking while you draw. */
+  function inkStart() {
+    if (player.current?.state === "playing") { player.current.pause(); pausedByInk.current = true; }
+  }
+  /** Pick a tool (clicking the active one puts it down); putting it down resumes the tutor if the pen paused it. */
+  function pickTool(t: Tool) {
+    const next = tool === t ? null : t;
+    setTool(next);
+    if (!next && pausedByInk.current) { pausedByInk.current = false; player.current?.play(); }
+  }
+
   function newTopic() {
     parked.current = null;
     timing.cancelTurn();
@@ -319,6 +336,8 @@ export default function App() {
       if (typing(e)) return;
       if (e.code === "Space") { e.preventDefault(); if (!e.repeat) startTalking(); }
       else if (e.code === "KeyP") toggle();
+      else if (e.code === "KeyD") pickTool("pen");
+      else if (e.code === "KeyE") pickTool("eraser");
     };
     const up = (e: KeyboardEvent) => {
       if (!typing(e) && e.code === "Space") { e.preventDefault(); stopTalking(); }
@@ -368,6 +387,12 @@ export default function App() {
             <div key={`e${wipe.key}`} className="eraser" />
           </>
         )}
+        <Ink size={boardSize} tool={tool} strokes={ink} onChange={setInk} onStart={inkStart} />
+        <div className="ink-tools">
+          <button className={tool === "pen" ? "on" : ""} title="Pen (D)" onClick={() => pickTool("pen")}>✏️</button>
+          <button className={tool === "eraser" ? "on" : ""} title="Eraser (E)" onClick={() => pickTool("eraser")}>🧽</button>
+          <button title="Clear my ink" disabled={!ink.length} onClick={() => setInk([])}>✕</button>
+        </div>
         <Caption p={head} />
         {heard !== null && (
           <div className="heard">
