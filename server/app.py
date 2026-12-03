@@ -14,7 +14,7 @@ from llm import LLMError  # noqa: E402
 from stt import STTError, transcribe  # noqa: E402
 from stt_stream import relay  # noqa: E402
 from tts import TTSError, synthesize  # noqa: E402
-from tutor import aside, continuation, lesson  # noqa: E402
+from tutor import aside, continuation, lesson, ok_image  # noqa: E402
 
 api = FastAPI(title="mytutor")
 api.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -66,7 +66,7 @@ async def stt_live(ws: WebSocket):
 async def session(ws: WebSocket):
     """
     One tutoring session. Every client request carries a stream id (sid); replies echo it so the client can ignore stale ones.
-      {"type":"ask", sid, question, predrawn?}                       -> beat* , done
+      {"type":"ask", sid, question, predrawn?, image?}   image: PNG data URL of the board + student's ink                       -> beat* , done
       {"type":"interrupt", sid, question, topic, said, upcoming, board}
                                                             -> beat* , then{resume|replan, bridge} , [beat* if replan] , done
                                                             or then{switch, ask} , beat* (fresh lesson) , done
@@ -97,10 +97,10 @@ async def session(ws: WebSocket):
                 await send(sid, type="error", message="The model replied but no beats could be read — see server/.cache/")
             await send(sid, type="done", beats=n)
 
-    async def run_lesson(sid, question: str, predrawn: str = ""):
+    async def run_lesson(sid, question: str, predrawn: str = "", image: str = ""):
         async def body():
             n = 0
-            async for beat in lesson(question, predrawn):
+            async for beat in lesson(question, predrawn, image):
                 n += 1
                 await send(sid, type="beat", beat=beat)
             return n
@@ -109,10 +109,11 @@ async def session(ws: WebSocket):
     async def run_interrupt(sid, m: dict):
         q, topic = m.get("question", ""), m.get("topic", "")
         said, upcoming, board = m.get("said", ""), m.get("upcoming", ""), m.get("board", "")
+        image = ok_image(m.get("image"))
 
         async def body():
             n, decision, aside_beats = 0, None, []
-            async for kind, val in aside(q, topic, said, upcoming, board):
+            async for kind, val in aside(q, topic, said, upcoming, board, image):
                 if kind == "beat":
                     n += 1
                     aside_beats.append(val)
@@ -123,7 +124,7 @@ async def session(ws: WebSocket):
             print(f"[tutor] interrupt {q!r} -> {decision}", flush=True)
             await send(sid, type="then", **decision)
             if decision["then"] == "switch" and budget.take():  # a different topic: teach it fresh, the old lesson stays parked
-                async for beat in lesson(q):
+                async for beat in lesson(q, "", image):
                     n += 1
                     await send(sid, type="beat", beat=beat)
             elif decision["then"] == "replan" and budget.take():
@@ -140,7 +141,7 @@ async def session(ws: WebSocket):
             if kind in ("ask", "interrupt", "cancel") and task and not task.done():
                 task.cancel()  # a new request always supersedes the old stream
             if kind == "ask" and msg.get("question", "").strip():
-                task = asyncio.create_task(run_lesson(sid, msg["question"].strip(), str(msg.get("predrawn") or "")))
+                task = asyncio.create_task(run_lesson(sid, msg["question"].strip(), str(msg.get("predrawn") or ""), ok_image(msg.get("image"))))
             elif kind == "interrupt" and msg.get("question", "").strip():
                 task = asyncio.create_task(run_interrupt(sid, msg))
     except WebSocketDisconnect:

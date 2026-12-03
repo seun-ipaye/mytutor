@@ -157,7 +157,8 @@ async def _objects(messages: list[dict], log_name: str = "last_lesson.txt") -> A
     t0 = time.perf_counter()
     first_token = first_obj = None
     first_obj_chars = 0
-    prompt_chars = sum(len(m["content"]) for m in messages)
+    prompt_chars = sum(len(m["content"]) if isinstance(m["content"], str)
+                       else sum(len(p.get("text", "")) for p in m["content"]) for m in messages)
     try:
         kind = log_name.removeprefix("last_").removesuffix(".txt")
         async for delta in stream_chat(messages, EFFORT.get(kind) or None):
@@ -210,7 +211,24 @@ def angle() -> str:
             "Don't open with \"forget\", \"imagine\", or \"okay so\". Make it feel like a new take, not a repeat.")
 
 
-async def lesson(question: str, predrawn: str = "") -> AsyncIterator[list]:
+INK_NOTE = ("\n\nThe student drew on the board. The attached image is the board right now: your drawing in dark ink, "
+            "theirs in BLUE. Look at what they drew and respond to it (say what you see, correct it if it's wrong). "
+            "You can't edit their blue strokes; draw your own version with ops if it helps.")
+
+
+def user_msg(text: str, image: str = "") -> dict:
+    """The user turn, with the board snapshot attached when the student drew on it."""
+    if not image:
+        return {"role": "user", "content": text}
+    return {"role": "user", "content": [{"type": "text", "text": text + INK_NOTE},
+                                        {"type": "image_url", "image_url": {"url": image}}]}
+
+
+def ok_image(image) -> str:
+    return image if isinstance(image, str) and image.startswith("data:image/png;base64,") and len(image) < 4_000_000 else ""
+
+
+async def lesson(question: str, predrawn: str = "", image: str = "") -> AsyncIterator[list]:
     """A fresh lesson, beat by beat. predrawn: what the browser already drew from the question (see predraw.ts)."""
     skeleton = skeleton_for(question)
     user = f"Student asks: {question}"
@@ -222,7 +240,7 @@ async def lesson(question: str, predrawn: str = "") -> AsyncIterator[list]:
     a = angle()
     print(f"[tutor] angle: {a[:140]}", flush=True)
     user += f"\n\n{a}"
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
+    messages = [{"role": "system", "content": SYSTEM}, user_msg(user, image)]
     async for obj in _objects(messages):
         for beat in beats_in(obj):
             yield beat
@@ -278,13 +296,13 @@ def _tail(text: str, n: int = 1800) -> str:
     return text if len(text) <= n else "..." + text[-n:]
 
 
-async def aside(question: str, topic: str, said: str, upcoming: str, board: str) -> AsyncIterator[tuple[str, object]]:
+async def aside(question: str, topic: str, said: str, upcoming: str, board: str, image: str = "") -> AsyncIterator[tuple[str, object]]:
     """Answer an interruption. Yields ("beat", beat) ... then ("then", {"then": "resume"|"replan", "bridge"?: str}),
     or, for a different topic, only ("then", {"then": "switch", "ask": str}): the caller teaches it as a fresh lesson."""
     user = INTERRUPT.format(topic=topic or "(unknown)", said=_tail(said) or "(nothing yet)",
                             upcoming=_tail(upcoming, 1200) or "(nothing — the lesson had finished)",
                             board=board or "(empty)", question=question)
-    messages = [{"role": "system", "content": SYSTEM}, {"role": "user", "content": user}]
+    messages = [{"role": "system", "content": SYSTEM}, user_msg(user, image)]
     async for obj in _objects(messages, "last_aside.txt"):
         if isinstance(obj, dict) and obj.get("then") == "switch":
             yield "then", {"then": "switch", "ask": str(obj.get("ask") or "")[:120]}

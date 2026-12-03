@@ -4,6 +4,7 @@ import { apply, emptyScene, normalize } from "./scene/reducer";
 import { layout, PAGE, planGraphs, resetGraphPlan } from "./scene/layout";
 import { Instant } from "./render/Stroke";
 import { Ink, type InkStroke, type Tool } from "./render/Ink";
+import { snapshot } from "./render/snapshot";
 import type { AnyOp, Op, Scene } from "./scene/types";
 import { LessonPlayer, type Playhead } from "./lesson/player";
 import type { Beat } from "./lesson/types";
@@ -47,6 +48,19 @@ export default function App() {
   const [tool, setTool] = useState<Tool>(null);
   const [ink, setInk] = useState<InkStroke[]>([]);
   const pausedByInk = useRef(false);
+  const inkRef = useRef(ink);
+  inkRef.current = ink;
+  /** The board + the student's ink as a picture, if they've drawn anything (captured synchronously, rendered async). */
+  const inkPicture = () => inkRef.current.length
+    ? snapshot(document.querySelector<SVGSVGElement>("main.board > svg.paper"),
+      document.querySelector<SVGSVGElement>("main.board > svg.ink")).catch(() => null)
+    : Promise.resolve(null);
+  /** Send to the tutor, with the picture of the student's drawing when there is one. */
+  async function sendWithInk(msg: Record<string, unknown>, picture = inkPicture()) {
+    const image = await picture;
+    if (image) msg.image = image;
+    if (msg.sid === sid.current) send(msg); // not superseded while snapshotting
+  }
   const boardSize = useMemo(() => layout(scene, true).size, [scene]);
   const setScene = (s: Scene) => { live.current = s; setSceneState(s); };
   // the board being wiped: a frozen snapshot erased left-to-right on top of the new page
@@ -161,6 +175,7 @@ export default function App() {
 
   function ask(q = question) {
     if (!q.trim() || status !== "open") return;
+    const picture = inkPicture(); // before the board is reset for the new lesson
     parked.current = null;
     unlockAudio();
     setError(null);
@@ -172,7 +187,7 @@ export default function App() {
     newPlan(drawn ? sceneRef.current : emptyScene);
     p?.load([], true, drawn);
     p?.play(); // sits in "waiting" until the first beat arrives
-    send({ type: "ask", sid: ++sid.current, question: q, predrawn: pre.current.note() });
+    sendWithInk({ type: "ask", sid: ++sid.current, question: q, predrawn: pre.current.note() }, picture);
   }
 
   /** Mid-lesson question: stop, acknowledge instantly, answer on the current board, then resume or replan. */
@@ -188,7 +203,7 @@ export default function App() {
     interruptQ.current = q;
     if (parked.current) parked.current.asking = false; // interrupting the detour: ask again when it ends
     p.interrupt();
-    send({ type: "interrupt", sid: ++sid.current, question: q, topic: topic.current, said, upcoming, board: describeScene(sceneRef.current) });
+    sendWithInk({ type: "interrupt", sid: ++sid.current, question: q, topic: topic.current, said, upcoming, board: describeScene(sceneRef.current) });
   }
 
   /** The interruption is a different topic: park the old lesson (board + unspoken rest), wipe, and teach the new one. */
@@ -392,6 +407,8 @@ export default function App() {
           <button className={tool === "pen" ? "on" : ""} title="Pen (D)" onClick={() => pickTool("pen")}>✏️</button>
           <button className={tool === "eraser" ? "on" : ""} title="Eraser (E)" onClick={() => pickTool("eraser")}>🧽</button>
           <button title="Clear my ink" disabled={!ink.length} onClick={() => setInk([])}>✕</button>
+          <button className="ink-ask" title="Ask the tutor about your drawing" disabled={!ink.length || status !== "open"}
+            onClick={() => { setTool(null); pausedByInk.current = false; handle("Look at what I drew. What do you think?"); }}>Ask about it</button>
         </div>
         <Caption p={head} />
         {heard !== null && (
