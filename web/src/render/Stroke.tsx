@@ -28,8 +28,11 @@ export function Stroke({ points, delay = 0, duration = 500, size = 4, color = "v
 
   const n = Math.max(2, Math.ceil(points.length * t));
   if (t === 0) return null;
+  if (!points.length) return null;
+  // the pen never presses quite the same twice: width and taper vary per stroke (seeded by where it starts)
+  const v = (Math.abs(Math.sin(points[0].x * 12.9898 + points[0].y * 78.233)) * 43758.5453) % 1;
   const outline = getStroke(points.slice(0, n).map((p) => [p.x, p.y]), {
-    size, thinning: 0.55, smoothing: 0.6, streamline: 0.4,
+    size: size * (0.85 + v * 0.3), thinning: 0.45 + v * 0.2, smoothing: 0.6, streamline: 0.4,
     simulatePressure: true, last: t === 1,
   });
   return <path d={toPath(outline)} fill={color} />;

@@ -417,7 +417,7 @@ function ElemView({ item, kind, size }: { item: ElemItem; kind: Kind; size?: Box
     return (
       <g>
         {shade}
-        <Stroke points={loop(w / 2, h / 2, w / 2, h / 2, rand, 1.04)} duration={450} />
+        <Stroke points={loop(w / 2, h / 2, w / 2, h / 2, rand)} duration={450} />
         {item.end && <Stroke key="end" points={loop(w / 2, h / 2, w / 2 - 6, h / 2 - 6, rng(item.id + "end"), 1.04)} delay={350} duration={350} size={2.5} />}
         <Handwriting key={item.label} x={w / 2} y={h / 2 + 1} text={item.label} size={30} delay={400} />
       </g>

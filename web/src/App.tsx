@@ -5,6 +5,7 @@ import { layout, PAGE, planGraphs, resetGraphPlan } from "./scene/layout";
 import { Instant } from "./render/Stroke";
 import { Ink, type InkStroke, type Tool } from "./render/Ink";
 import { snapshot } from "./render/snapshot";
+import { newHand } from "./render/sketch";
 import type { AnyOp, Op, Scene } from "./scene/types";
 import { LessonPlayer, type Playhead } from "./lesson/player";
 import type { Beat } from "./lesson/types";
@@ -188,6 +189,7 @@ export default function App() {
     if (!q.trim() || status !== "open") return;
     const picture = inkPicture(); // before the board is reset for the new lesson
     parked.current = null;
+    if (!pre.current.topic) newHand(); // a new lesson is drawn by a slightly different hand (not mid-predraw: it'd redraw)
     unlockAudio();
     setError(null);
     topic.current = q;
