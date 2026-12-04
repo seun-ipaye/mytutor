@@ -29,6 +29,7 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
     case "clear":
       return emptyScene;
     case "clear_ink":
+    case "ask":
       return scene;
 
     case "new":
@@ -206,6 +207,6 @@ export function drawDuration(raw: AnyOp): number {
     case "label": case "write": return 250 + op.text.length * 45;
     case "highlight": return 700;
     case "erase": return 450;
-    case "clear": case "clear_ink": return 0;
+    case "clear": case "clear_ink": case "ask": return 0;
   }
 }

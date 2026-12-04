@@ -35,6 +35,11 @@
           "kind": "array",
           "title": "arr"
         }
+      ],
+      "quiz": [
+        "What index is the last element at?",
+        "If I insert at the front, what happens to everything else?",
+        "How many steps to read the element at index 3?"
       ]
     },
     {
@@ -70,6 +75,11 @@
           "kind": "list",
           "title": "list"
         }
+      ],
+      "quiz": [
+        "How would you squeeze a new node in between these two?",
+        "What do we need to change to delete this node?",
+        "Why can't we jump straight to the fourth node?"
       ]
     },
     {
@@ -106,6 +116,11 @@
           "kind": "stack",
           "title": "stack"
         }
+      ],
+      "quiz": [
+        "If I pop now, what comes off?",
+        "What's on top after these pushes?",
+        "Where would undo keep its history, and why a stack?"
       ]
     },
     {
@@ -141,6 +156,11 @@
           "kind": "queue",
           "title": "queue"
         }
+      ],
+      "quiz": [
+        "Who gets served next?",
+        "After dequeue, where does the front point?",
+        "Why is a queue fair for a printer line?"
       ]
     },
     {
@@ -182,6 +202,11 @@
           "title": "hash table",
           "buckets": 5
         }
+      ],
+      "quiz": [
+        "Which bucket would this key land in?",
+        "How many buckets do we check to find this key?",
+        "Why is lookup fast here and not in a list?"
       ]
     },
     {
@@ -224,6 +249,11 @@
           "kind": "tree",
           "title": "tree"
         }
+      ],
+      "quiz": [
+        "What would in-order print for this tree?",
+        "Which nodes are leaves?",
+        "How tall is this tree?"
       ]
     },
     {
@@ -258,6 +288,11 @@
           "kind": "tree",
           "title": "BST"
         }
+      ],
+      "quiz": [
+        "Where would 7 go?",
+        "What would in-order print for this tree?",
+        "Which nodes do we visit to find this value?"
       ]
     },
     {
@@ -297,6 +332,11 @@
           "kind": "heap",
           "title": "heap"
         }
+      ],
+      "quiz": [
+        "Which value comes out first?",
+        "After inserting this, which swap happens next?",
+        "Is this still a valid heap?"
       ]
     },
     {
@@ -328,6 +368,11 @@
           "kind": "tree",
           "title": "trie"
         }
+      ],
+      "quiz": [
+        "Which path spells this word?",
+        "Is 'ca' a word here, or just a prefix?",
+        "Where would the new word branch off?"
       ]
     },
     {
@@ -367,6 +412,11 @@
           "kind": "graph",
           "title": "graph"
         }
+      ],
+      "quiz": [
+        "Who are this vertex's neighbours?",
+        "Is there a path from A to E?",
+        "How many edges does this vertex have?"
       ]
     },
     {
@@ -398,6 +448,11 @@
           "kind": "graph",
           "title": "graph"
         }
+      ],
+      "quiz": [
+        "Which vertices go in the queue next?",
+        "In what order will BFS visit these?",
+        "Why does BFS find the fewest hops?"
       ]
     },
     {
@@ -429,6 +484,11 @@
           "kind": "graph",
           "title": "graph"
         }
+      ],
+      "quiz": [
+        "Where does DFS go next from here?",
+        "What order will DFS visit these vertices?",
+        "When do we back up?"
       ]
     },
     {
@@ -465,6 +525,11 @@
           "kind": "graph",
           "title": "graph"
         }
+      ],
+      "quiz": [
+        "Which vertex do we settle next?",
+        "What's the new distance to this vertex?",
+        "Why can't we settle this one yet?"
       ]
     },
     {
@@ -498,6 +563,11 @@
           "title": "graph",
           "directed": true
         }
+      ],
+      "quiz": [
+        "Which task can we start with?",
+        "Give me one valid order for these.",
+        "Why does a cycle break this?"
       ]
     },
     {
@@ -531,6 +601,11 @@
           "kind": "graph",
           "title": "graph"
         }
+      ],
+      "quiz": [
+        "After this union, are A and D connected?",
+        "Who is this element's root?",
+        "What does find return here?"
       ]
     },
     {
@@ -562,6 +637,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "Where's the middle now?",
+        "Which half do we throw away?",
+        "How many checks at most for 16 items?"
       ]
     },
     {
@@ -589,6 +669,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "How many checks to find this value?",
+        "What's the worst case here?",
+        "When is linear search the right choice?"
       ]
     },
     {
@@ -620,6 +705,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "Which of these sorts is fastest on big data?",
+        "Is this array sorted yet?",
+        "Which sort would you use here, and why?"
       ]
     },
     {
@@ -647,6 +737,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "Which two get swapped next?",
+        "After this pass, what's guaranteed at the end?",
+        "How do we know we're done?"
       ]
     },
     {
@@ -674,6 +769,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "What's the smallest in the unsorted part?",
+        "Where does it get swapped to?",
+        "How many passes for 6 items?"
       ]
     },
     {
@@ -702,6 +802,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "Where does this card slot in?",
+        "Which elements shift right?",
+        "Why is this fast on nearly sorted data?"
       ]
     },
     {
@@ -731,6 +836,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "How do we merge these two halves?",
+        "What gets taken first in this merge?",
+        "How many levels of splitting for 8 items?"
       ]
     },
     {
@@ -762,6 +872,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "Which side of the pivot does this go?",
+        "Where does the pivot end up?",
+        "What's a bad pivot choice here?"
       ]
     },
     {
@@ -792,6 +907,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "What does the count array look like now?",
+        "Where does this value go in the output?",
+        "When would counting sort be a bad idea?"
       ]
     },
     {
@@ -823,6 +943,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "The sum is too big: which pointer moves?",
+        "When do we stop?",
+        "Why don't we need to check every pair?"
       ]
     },
     {
@@ -851,6 +976,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "What happens to the window sum when it slides?",
+        "Should the window grow or shrink now?",
+        "What's the best window so far?"
       ]
     },
     {
@@ -881,6 +1011,11 @@
           "kind": "array",
           "title": "nums"
         }
+      ],
+      "quiz": [
+        "What's the next prefix sum?",
+        "What's the sum from index 2 to 4 using this?",
+        "Why is this faster than adding them up each time?"
       ]
     },
     {
@@ -914,6 +1049,11 @@
           "kind": "stack",
           "title": "call stack"
         }
+      ],
+      "quiz": [
+        "What's the base case here?",
+        "What does this call return?",
+        "What goes on the call stack next?"
       ]
     },
     {
@@ -945,6 +1085,11 @@
           "kind": "tree",
           "title": "choices"
         }
+      ],
+      "quiz": [
+        "Which choice do we try next?",
+        "Why do we undo this choice?",
+        "Is this branch worth exploring?"
       ]
     },
     {
@@ -981,6 +1126,11 @@
           "kind": "array",
           "title": "dp"
         }
+      ],
+      "quiz": [
+        "What goes in this cell?",
+        "Which earlier answers does this one use?",
+        "What's the base case in the table?"
       ]
     },
     {
@@ -1013,6 +1163,11 @@
           "min": 0,
           "max": 12
         }
+      ],
+      "quiz": [
+        "Which one would greedy pick next?",
+        "Does this choice still leave room?",
+        "Can you think of a case where greedy fails?"
       ]
     },
     {
@@ -1051,6 +1206,11 @@
           "kind": "chart",
           "title": "growth"
         }
+      ],
+      "quiz": [
+        "Which curve grows fastest?",
+        "What's the Big O of this loop?",
+        "If n doubles, how much longer does this take?"
       ]
     },
     {
@@ -1082,6 +1242,11 @@
           "kind": "array",
           "title": "bits"
         }
+      ],
+      "quiz": [
+        "What's this number in binary?",
+        "What does AND with 1 tell us?",
+        "What happens after this shift?"
       ]
     }
   ]

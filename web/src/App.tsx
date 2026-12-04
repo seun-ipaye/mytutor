@@ -141,7 +141,7 @@ export default function App() {
     if (msg.sid !== undefined && msg.sid !== sid.current) return;
     if (msg.type === "beat") { timing.mark("beat"); p?.push(plan(pre.current.fix(msg.beat as Beat))); }
     else if (msg.type === "then" && msg.then === "switch") switchTopic(String(msg.ask ?? ""));
-    else if (msg.type === "then") msg.then === "replan" ? p?.dropHeld() : p?.resume(String(msg.bridge ?? ""));
+    else if (msg.type === "then") msg.then === "replan" ? p?.dropHeld() : p?.resume(String(msg.bridge ?? ""), answering.current);
     else if (msg.type === "done") {
       const back = parked.current;
       if (back && !back.asking) { back.asking = true; p?.push([back.ask]); } // "Want me to go back to stacks?"
@@ -154,6 +154,7 @@ export default function App() {
     const p = new LessonPlayer(
       (op) => {
         if (op.op === "clear_ink") return clearInk(); // the tutor has redrawn the student's sketch properly
+        if (op.op === "ask") return askedYou(op.expect ?? ""); // the tutor asked a question: your turn
         timing.markAfter("ink", "beat");
         setScene(step(live.current, op));
       },
@@ -189,6 +190,8 @@ export default function App() {
     if (!q.trim() || status !== "open") return;
     const picture = inkPicture(); // before the board is reset for the new lesson
     parked.current = null;
+    quiz.current = null;
+    setYourTurn(false);
     if (!pre.current.topic) newHand(); // a new lesson is drawn by a slightly different hand (not mid-predraw: it'd redraw)
     unlockAudio();
     setError(null);
@@ -206,6 +209,7 @@ export default function App() {
   /** Mid-lesson question: stop, acknowledge instantly, answer on the current board, then resume or replan. */
   function interrupt(q: string) {
     if (!q.trim() || status !== "open" || !p) return;
+    answering.current = false;
     future.current = sceneRef.current; // answers build on the board as it is now (the parked rest is replayed later)
     unlockAudio();
     setError(null);
@@ -249,6 +253,7 @@ export default function App() {
 
   /** A question goes to the current lesson if there is one, otherwise it starts a lesson. */
   function handle(q: string) {
+    if (quiz.current) return answerIt(q);
     const back = parked.current;
     if (back?.asking) { // we just asked "want me to go back to stacks?"
       const r = readReply(q, matchTopic(back.topic)?.id);
@@ -258,6 +263,33 @@ export default function App() {
     }
     if (lessonGoing()) interrupt(q);
     else ask(q);
+  }
+
+  /** The tutor asked you something ("what would in-order print?"): it stops after the question and waits. */
+  const quiz = useRef<{ question: string; expect: string } | null>(null);
+  const [yourTurn, setYourTurn] = useState(false);
+  const answering = useRef(false); // the stream in flight is the reply to an answer (not an interruption)
+  function askedYou(expect: string) {
+    const said = player.current?.transcript().said ?? "";
+    const question = said.split(/(?<=[.!])\s+/).filter((x) => x.trim()).slice(-2).join(" "); // the question sentence(s)
+    quiz.current = { question, expect };
+    setYourTurn(true);
+  }
+  /** Your answer (said, typed, or drawn): the tutor replies to it, then carries on with the lesson. */
+  function answerIt(a: string) {
+    const q = quiz.current, p = player.current;
+    if (!q || !a.trim() || status !== "open" || !p) return;
+    quiz.current = null;
+    setYourTurn(false);
+    answering.current = true;
+    unlockAudio();
+    setError(null);
+    timing.setQuestion(a, "interrupt");
+    const { said, upcoming } = p.transcript();
+    if (p.state !== "waiting") p.interrupt(); // answered while the question was still being asked
+    future.current = sceneRef.current;
+    sendWithInk({ type: "answer", sid: ++sid.current, question: q.question, expect: q.expect, answer: a, topic: topic.current,
+      said, upcoming, board: describeScene(sceneRef.current) });
   }
 
   /** Pen/eraser touched the board: the tutor stops talking while you draw. */
@@ -273,6 +305,8 @@ export default function App() {
 
   function newTopic() {
     parked.current = null;
+    quiz.current = null;
+    setYourTurn(false);
     timing.cancelTurn();
     pre.current.set(null);
     send({ type: "cancel" });
@@ -420,10 +454,16 @@ export default function App() {
           <button className={tool === "pen" ? "on" : ""} title="Pen (D)" onClick={() => pickTool("pen")}>✏️</button>
           <button className={tool === "eraser" ? "on" : ""} title="Eraser (E)" onClick={() => pickTool("eraser")}>🧽</button>
           <button title="Clear my ink" disabled={!ink.length} onClick={() => setInk([])}>✕</button>
-          <button className="ink-ask" title="Ask the tutor about your drawing" disabled={!ink.length || status !== "open"}
-            onClick={() => { setTool(null); pausedByInk.current = false; handle("Look at what I drew. What do you think?"); }}>Ask about it</button>
+          <button className="ink-ask" title={yourTurn ? "Send your drawing as your answer" : "Ask the tutor about your drawing"} disabled={!ink.length || status !== "open"}
+            onClick={() => { setTool(null); pausedByInk.current = false; handle(yourTurn ? "Here's my answer, I drew it on the board." : "Look at what I drew. What do you think?"); }}>{yourTurn ? "Send my answer" : "Ask about it"}</button>
         </div>
         <Caption p={head} />
+        {yourTurn && (
+          <div className="your-turn">
+            <b>Your turn</b> <span>say it, type it, or draw it</span>
+            <button onClick={() => answerIt("I don't know, can you show me?")}>Show me</button>
+          </div>
+        )}
         {heard !== null && (
           <div className="heard">
             <span>you</span>

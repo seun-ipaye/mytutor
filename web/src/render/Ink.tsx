@@ -71,8 +71,8 @@ export function Ink({ size, tool, strokes, onChange, onStart, fading }: {
   );
 }
 
-export function inkPath(pts: [number, number, number][], last = true): string {
-  const o = getStroke(pts, { size: 7, thinning: 0.5, smoothing: 0.5, streamline: 0.5, simulatePressure: pts.every((p) => p[2] === 0.5), last });
+export function inkPath(pts: [number, number, number][], last = true, size = 7): string {
+  const o = getStroke(pts, { size, thinning: 0.5, smoothing: 0.5, streamline: 0.5, simulatePressure: pts.every((p) => p[2] === 0.5), last });
   if (o.length < 3) return "";
   return `M${o.map(([x, y]) => `${x.toFixed(1)},${y.toFixed(1)}`).join("L")}Z`;
 }

@@ -1,9 +1,10 @@
 """mytutor backend. Run: uvicorn app:api --reload --port 8000"""
 import asyncio
 import json
+from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, HTTPException, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
 
@@ -14,7 +15,7 @@ from llm import LLMError  # noqa: E402
 from stt import STTError, transcribe  # noqa: E402
 from stt_stream import relay  # noqa: E402
 from tts import TTSError, synthesize  # noqa: E402
-from tutor import aside, continuation, lesson, ok_image  # noqa: E402
+from tutor import answer, aside, continuation, ensure_asks, lesson, ok_image  # noqa: E402
 
 api = FastAPI(title="mytutor")
 api.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], allow_headers=["*"])
@@ -23,6 +24,29 @@ api.add_middleware(CORSMiddleware, allow_origins=["*"], allow_methods=["*"], all
 @api.get("/health")
 def health():
     return {"ok": True}
+
+
+# Your handwriting (H2): the capture page (web ?glyphs) saves every character you write here; H3 draws with it.
+GLYPHS = Path(__file__).resolve().parent.parent / "lessons" / "glyphs.json"
+
+
+@api.get("/glyphs")
+def get_glyphs():
+    return json.loads(GLYPHS.read_text()) if GLYPHS.exists() else {"version": 1, "glyphs": {}}
+
+
+@api.put("/glyphs")
+async def put_glyphs(req: Request):
+    body = await req.body()
+    if len(body) > 8_000_000:
+        raise HTTPException(413, "too big")
+    data = json.loads(body)
+    if not isinstance(data, dict) or not isinstance(data.get("glyphs"), dict):
+        raise HTTPException(400, "expected {glyphs: {char: [sample, ...]}}")
+    GLYPHS.write_text(json.dumps(data, separators=(",", ":")))
+    n = sum(len(v) for v in data["glyphs"].values())
+    print(f"[glyphs] saved {n} samples of {len(data['glyphs'])} characters", flush=True)
+    return {"ok": True, "samples": n}
 
 
 class TTSRequest(BaseModel):
@@ -70,6 +94,8 @@ async def session(ws: WebSocket):
       {"type":"interrupt", sid, question, topic, said, upcoming, board}
                                                             -> beat* , then{resume|replan, bridge} , [beat* if replan] , done
                                                             or then{switch, ask} , beat* (fresh lesson) , done
+      {"type":"answer", sid, question, expect, answer, topic, said, upcoming, board, image?}
+                                                            -> beat* , then{resume, bridge} , done
       {"type":"cancel"}
     """
     await ws.accept()
@@ -100,7 +126,7 @@ async def session(ws: WebSocket):
     async def run_lesson(sid, question: str, predrawn: str = "", image: str = ""):
         async def body():
             n = 0
-            async for beat in lesson(question, predrawn, image):
+            async for beat in ensure_asks(lesson(question, predrawn, image)):
                 n += 1
                 await send(sid, type="beat", beat=beat)
             return n
@@ -124,7 +150,7 @@ async def session(ws: WebSocket):
             print(f"[tutor] interrupt {q!r} -> {decision}", flush=True)
             await send(sid, type="then", **decision)
             if decision["then"] == "switch" and budget.take():  # a different topic: teach it fresh, the old lesson stays parked
-                async for beat in lesson(q, "", image):
+                async for beat in ensure_asks(lesson(q, "", image)):
                     n += 1
                     await send(sid, type="beat", beat=beat)
             elif decision["then"] == "replan" and budget.take():
@@ -134,14 +160,34 @@ async def session(ws: WebSocket):
             return n
         await guarded(sid, f"interrupt {q!r}", body)
 
+    async def run_answer(sid, m: dict):
+        """The student answered the tutor's question: reply (grade / walk through it), then resume the lesson."""
+        reply = m.get("answer", "")
+
+        async def body():
+            n, decision = 0, None
+            async for kind, val in answer(m.get("question", ""), m.get("expect", ""), reply, m.get("topic", ""),
+                                          m.get("said", ""), m.get("upcoming", ""), m.get("board", ""),
+                                          ok_image(m.get("image"))):
+                if kind == "beat":
+                    n += 1
+                    await send(sid, type="beat", beat=val)
+                elif decision is None:
+                    decision = val
+            await send(sid, type="then", **(decision or {"then": "resume", "bridge": ""}))
+            return n
+        await guarded(sid, f"answer {reply!r}", body)
+
     try:
         while True:
             msg = json.loads(await ws.receive_text())
             kind, sid = msg.get("type"), msg.get("sid")
-            if kind in ("ask", "interrupt", "cancel") and task and not task.done():
+            if kind in ("ask", "interrupt", "answer", "cancel") and task and not task.done():
                 task.cancel()  # a new request always supersedes the old stream
             if kind == "ask" and msg.get("question", "").strip():
                 task = asyncio.create_task(run_lesson(sid, msg["question"].strip(), str(msg.get("predrawn") or ""), ok_image(msg.get("image"))))
+            elif kind == "answer" and msg.get("answer", "").strip():
+                task = asyncio.create_task(run_answer(sid, msg))
             elif kind == "interrupt" and msg.get("question", "").strip():
                 task = asyncio.create_task(run_interrupt(sid, msg))
     except WebSocketDisconnect:

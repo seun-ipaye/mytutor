@@ -31,6 +31,7 @@ export class LessonPlayer {
   private gen = 0; // bumps on pause/restart so stale speech callbacks die
   private epoch = 0; // bumps only on restart/load — queued drawings survive a pause
   private held: CompiledBeat[] | null = null; // the rest of the lesson, parked during an interruption
+  private asked = new WeakSet<CompiledBeat>(); // question beats that already stopped for an answer
 
   constructor(
     private onOp: (op: Op) => void,
@@ -130,10 +131,19 @@ export class LessonPlayer {
   }
 
   /** Bring the parked lesson back after an answer, led in by a short spoken bridge. */
-  resume(bridge?: string) {
+  resume(bridge?: string, afterAnswer = false) {
     if (!this.held) return;
     const held = this.held;
     this.held = null;
+    // after the student answered a question, the lesson's next beat sometimes still assumes an answer
+    // ("Right, the five, because..."): the reply already covered it, so drop that opening sentence
+    if (afterAnswer && held[0]) {
+      const m = held[0].text.match(/^\s*(right|exactly|yes|yep|yeah|correct|that's right|that's it|good|nice|perfect)\b[^.!?]*[.!?]\s*/i);
+      if (m) {
+        const cut = m[0].length;
+        held[0] = { text: held[0].text.slice(cut), cues: held[0].cues.map((c) => ({ ...c, at: Math.max(0, c.at - cut) })) };
+      }
+    }
     if (bridge?.trim()) {
       const b = bridge.trim() + " ";
       if (held[0]) held[0] = { text: b + held[0].text.trimStart(), cues: held[0].cues.map((c) => ({ ...c, at: c.at + b.length })) };
@@ -243,6 +253,15 @@ export class LessonPlayer {
     this.char = beat.text.length;
     this.fireUpTo(Infinity);
     this.emit();
+    // the tutor asked a question: park the rest of the lesson and wait for the answer (it arrives like an interruption's)
+    if (!this.asked.has(beat) && beat.cues.some((c) => c.op.op === "ask")) {
+      this.asked.add(beat); // only once: when the answer's reply arrives, playback passes through this beat again
+      this.held = [...this.beats.slice(this.beat + 1), ...(this.held ?? [])];
+      this.beats = this.beats.slice(0, this.beat + 1);
+      this.streamDone = false;
+      this.status = "waiting";
+      return this.emit();
+    }
     // let the drawing catch up, plus a small breath between beats
     const wait = Math.max(0, this.busyUntil - performance.now()) + 250;
     setTimeout(() => gen === this.gen && this.speakFrom(this.beat + 1, 0), wait);

@@ -89,6 +89,8 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
   {"op":"erase","id":"h1"}                                  remove any item by id (highlights, labels, notes, elements)
   {"op":"clear"}                                            wipe the board
   {"op":"clear_ink"}                                        wipe the student's blue sketch (only when they drew one)
+  {"op":"ask","expect":"D B E A C"}                         you just asked the student a question: stop and wait for
+                                                            their answer. expect = the right answer, short (never shown)
 
 Pick the structure that fits: arrays for indexing, searching, sorting, two pointers, sliding windows;
 graphs for graphs, BFS, DFS, Dijkstra, topological sort, union-find (5-7 vertices labelled with LETTERS A..G, never
@@ -118,6 +120,11 @@ Rules:
 - The board is one page and never zooms out. When you move on to a new idea and the board already has 2-3
   structures, start that beat with {"op":"clear"} (the student sees it wiped with an eraser), then redraw only
   what the new idea needs. If a new structure won't fit, the board wipes itself anyway.
+- Ask the student 1 to 3 questions per lesson, spread out, the way a tutor checks understanding: "so where do you
+  think the 7 goes?", "what would in-order print for this tree?", "how would you squeeze a node in between these
+  two?". Only ask what they can work out from what's on the board right now. The question is a complete sentence
+  ending in "?" and is the LAST sentence of its beat and {"op":"ask"} is the LAST thing in that beat. Your next beat must not answer it or assume an answer
+  (their answer gets its own reply), so start the next beat on the next idea. Never ask in the first two beats.
 - 8 to 14 beats. Every beat has speech. Draw something in most beats — the board should tell the story.
 - Spell out symbols in speech ("O of log n", not "O(log n)"); ops can use symbols.
 - Compact JSON, one {"beat": [...]} per line. Never wrap the lines in an array or another object.
@@ -126,6 +133,8 @@ Example (first three lines of a lesson):
 {"beat": [{"op":"write","id":"title","text":"Binary search","at":"title"}, "Okay. Binary search. ", {"op":"new","id":"A","kind":"array","title":"nums"}, "Say we've got a sorted array."]}
 {"beat": [{"op":"add","in":"A","id":"a0","label":"2"}, {"op":"add","in":"A","id":"a1","label":"5"}, {"op":"add","in":"A","id":"a2","label":"8"}, {"op":"add","in":"A","id":"a3","label":"12"}, {"op":"add","in":"A","id":"a4","label":"16"}, "Two, five, eight, twelve, sixteen. We want twelve."]}
 {"beat": ["Low starts on the left, ", {"op":"pointer","id":"lo","target":"a0"}, "high on the right, ", {"op":"pointer","id":"hi","target":"a4"}, "and we check the middle.", {"op":"pointer","id":"mid","target":"a2"}]}
+A question beat, later in the same lesson (ask is last; the NEXT beat does not answer it):
+{"beat": ["Eight is too small. So which half do we throw away?", {"op":"ask","expect":"the left half (2, 5, 8)"}]}
 """
 
 
@@ -233,12 +242,38 @@ def ok_image(image) -> str:
     return image if isinstance(image, str) and image.startswith("data:image/png;base64,") and len(image) < 4_000_000 else ""
 
 
+QUESTION_START = re.compile(r"^(so |and |now |okay,? )?(what|where|which|how|who|when|why|if|can|could|would|should|do|does|did|is|are)\b", re.I)
+
+
+def ensure_asks(beats: AsyncIterator[list]) -> AsyncIterator[list]:
+    """Safety net: the model sometimes asks the student something but forgets {"op":"ask"}, then answers itself.
+    A beat whose last sentence is a real question (after the first two beats, at most 3 per lesson) gets the op."""
+    async def gen():
+        n = asks = 0
+        async for beat in beats:
+            n += 1
+            has = any(isinstance(p, dict) and p.get("op") == "ask" for p in beat)
+            asks += has
+            text = " ".join(p for p in beat if isinstance(p, str)).strip()
+            last = re.split(r"(?<=[.!?])\s+", text)[-1] if text else ""
+            if not has and n > 2 and asks < 3 and last.endswith("?") and len(last.split()) >= 4 and QUESTION_START.match(last):
+                beat = [*beat, {"op": "ask", "expect": ""}]
+                asks += 1
+                print(f"[tutor] added a missing ask: {last!r}", flush=True)
+            yield beat
+    return gen()
+
+
 async def lesson(question: str, predrawn: str = "", image: str = "") -> AsyncIterator[list]:
     """A fresh lesson, beat by beat. predrawn: what the browser already drew from the question (see predraw.ts)."""
     skeleton = skeleton_for(question)
     user = f"Student asks: {question}"
     if predrawn:
         user += f"\n\n{predrawn[:400]} Your first beat should get straight into it."
+    quiz = (match_topic(question) or {}).get("quiz")
+    if quiz:
+        user += ("\n\nQuestion ideas for this topic (adapt them to YOUR board and values, or ask your own): "
+                 + " / ".join(quiz))
     if skeleton:
         user += ("\n\nTeaching notes for this topic. These are the ideas to cover, not a script: use your own hook, "
                  "your own words and examples, and reorder the middle freely. Pre-empt one misconception.\n" + skeleton)
@@ -281,6 +316,33 @@ Respond like a real tutor who just got interrupted mid-sentence:
     if the question changes direction within this topic ("skip ahead", "show me something else", or your edits made the plan stale).
 """
 
+ANSWER = """You are in the middle of teaching: "{topic}".
+
+What you've said so far (most recent last):
+{said}
+
+You asked the student: "{question}"
+The right answer is: {expect}
+
+What you were about to say next (after their answer):
+{upcoming}
+
+The board right now:
+{board}
+
+The student answered: "{answer}"
+
+Reply like a warm, real tutor, in 1 to 3 beats, same beat format as always:
+- Right: confirm it briefly and say WHY it's right in one sentence (don't gush, no "great job!" every time). One beat.
+- Partly right or right for the wrong reason: credit the part that's right, then fix the rest on the board.
+- Wrong, "I don't know", or they skipped: no judgement. Walk through it on the board step by step (highlight,
+  move pointers, number the order), so they see how to get there.
+- If they drew their answer (an image is attached), judge the drawing.
+USE THE EXISTING BOARD (existing ids; new ids start with "k"). Erase temporary marks in your last beat.
+Don't ask another question here. Then, on its own final line, output:
+  {{"then":"resume","bridge":"<3-8 words leading back into the lesson>"}}
+"""
+
 CONTINUE = """You are teaching: "{topic}". You were interrupted and switched direction.
 
 What you've said so far (most recent last):
@@ -314,6 +376,21 @@ async def aside(question: str, topic: str, said: str, upcoming: str, board: str,
             return  # a new topic gets a fresh lesson, not an aside
         if isinstance(obj, dict) and obj.get("then") in ("resume", "replan"):
             yield "then", {"then": obj["then"], "bridge": str(obj.get("bridge") or "")[:120]}
+            continue
+        for beat in beats_in(obj):
+            yield "beat", beat
+
+
+async def answer(question: str, expect: str, reply: str, topic: str, said: str, upcoming: str, board: str,
+                 image: str = "") -> AsyncIterator[tuple[str, object]]:
+    """The student answered a question the tutor asked. Yields ("beat", beat) ... then ("then", {"then":"resume",...})."""
+    user = ANSWER.format(topic=topic or "(unknown)", said=_tail(said) or "(nothing yet)", question=question[:300],
+                         expect=expect[:200] or "(not given: work it out)", answer=reply[:500],
+                         upcoming=_tail(upcoming, 1200) or "(nothing — the lesson had finished)", board=board or "(empty)")
+    messages = [{"role": "system", "content": SYSTEM}, user_msg(user, image)]
+    async for obj in _objects(messages, "last_answer.txt"):
+        if isinstance(obj, dict) and obj.get("then"):
+            yield "then", {"then": "resume", "bridge": str(obj.get("bridge") or "")[:120]}
             continue
         for beat in beats_in(obj):
             yield "beat", beat

@@ -64,6 +64,8 @@ class Erase(_Op):
     op: Literal["erase"]; id: str
 class Clear(_Op):
     op: Literal["clear"]
+class Ask(_Op):  # the tutor asked the student a question: the player stops here and waits for the answer
+    op: Literal["ask"]; expect: str = ""
 class ClearInk(_Op):  # wipe the student's blue sketch (after the tutor has redrawn it properly)
     op: Literal["clear_ink"]
 # legacy list-only ops (scripted lesson, older prompts)
@@ -74,7 +76,7 @@ class Insert(_Op):
 
 
 Op = Annotated[
-    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ClearInk, ListNew, Insert],
+    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ClearInk, Ask, ListNew, Insert],
     Field(discriminator="op"),
 ]
 _op = TypeAdapter(Op)
