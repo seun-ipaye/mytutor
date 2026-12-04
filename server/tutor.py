@@ -93,6 +93,7 @@ Drawing ops (never give coordinates — layout is automatic). First create a str
                                                             its own narration, pointers, swaps and a correct code panel.
                                                             algo: bubble, selection, insertion, merge, quick, heap, shell,
                                                             cocktail, gnome, counting, bogo
+                                                            add "quiet":true to play the steps silently (animation only)
   {"op":"ask","expect":"D B E A C"}                         you just asked the student a question: stop and wait for
                                                             their answer. expect = the right answer, short (never shown)
 
@@ -134,7 +135,10 @@ Rules:
   The app then plays every step itself and draws the code. Never do the swaps, pointers or code for the sort yourself,
   never add the numbers again, and never draw a second array. After it, talk about cost, when to use it, and the
   misconception, using the sorted array. For a comparison between sorts, sort one array, clear, then a fresh one.
-- 8 to 14 beats. Every beat has speech. Draw something in most beats — the board should tell the story.
+- If the student asks you NOT to talk / to just show the animation ("no talking", "just show me", "silently"):
+  respect it. Draw the array, say one short line ("Here it is."), put {"op":"sort",...,"quiet":true} in that same beat,
+  and stop there: 2 or 3 beats in total, no explanation, no questions, no follow-up talk.
+- 8 to 14 beats (unless the student asked for no talking). Every beat has speech. Draw something in most beats — the board should tell the story.
 - Spell out symbols in speech ("O of log n", not "O(log n)"); ops can use symbols.
 - Compact JSON, one {"beat": [...]} per line. Never wrap the lines in an array or another object.
 

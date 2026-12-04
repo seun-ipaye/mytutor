@@ -20,6 +20,7 @@ import * as timing from "./dev/timing";
 import { matchTopic } from "./lesson/topics";
 import { Predraw } from "./lesson/predraw";
 import { readReply, topicName } from "./lesson/goBack";
+import { wantsQuiet, wantsTalk } from "./lesson/quiet";
 import { ALGOS, NAMES, algoOf, sortBeats } from "./lesson/sorts";
 import type { CompiledBeat } from "./lesson/types";
 import { Timings } from "./dev/Timings";
@@ -87,6 +88,7 @@ export default function App() {
   const onPartial = useRef<(t: string) => void>(() => {});
   listener.current ??= new Listener(setLevel, setError, (t) => onPartial.current(t));
   const pre = useRef(new Predraw());
+  const quiet = useRef(false); // "don't talk, just show me": sorts play as animation only
 
   // every request gets a stream id; replies from superseded requests are ignored
   const sid = useRef(0);
@@ -186,7 +188,8 @@ export default function App() {
     pre.current.set(t);
     setScene(t ? t.opening.reduce(apply, emptyScene) : emptyScene);
   }
-  onPartial.current = (t) => { setPartial(t); predraw(t, true); };
+  // nothing is drawn while the student is still talking: the opening goes up once they're done (ask)
+  onPartial.current = (t) => setPartial(t);
 
   function ask(q = question) {
     if (!q.trim() || status !== "open") return;
@@ -198,6 +201,7 @@ export default function App() {
     unlockAudio();
     setError(null);
     topic.current = q;
+    quiet.current = wantsQuiet(q);
     timing.setQuestion(q, "ask");
     predraw(q, false);
     const drawn = !!pre.current.topic;
@@ -263,12 +267,17 @@ export default function App() {
       if (r === "no") { parked.current = null; p?.continueWith([], "Okay, we'll leave it there."); return; }
       return ask(q); // something else entirely: a new question
     }
+    if (lessonGoing() && wantsTalk(q)) quiet.current = false;
+    if (lessonGoing() && wantsQuiet(q)) {
+      quiet.current = true;
+      if (p?.sorting) { p.silenceSorts(); p.play(); return; } // mid-sort: just go quiet, no reply needed
+    }
     if (lessonGoing()) interrupt(q);
     else ask(q);
   }
 
   /** {"op":"sort"}: run the real algorithm on the array as it is now, and play its steps next (lesson/sorts.ts). */
-  function runSort(op: { in: string; algo: string; code?: boolean }) {
+  function runSort(op: { in: string; algo: string; code?: boolean; quiet?: boolean }) {
     const s = live.current.structs.find((x) => x.id === op.in), algo = algoOf(op.algo);
     if (!s || !algo) return;
     const cells = s.elems.map((id) => {
@@ -280,7 +289,8 @@ export default function App() {
     const ids = new Set(s.elems);
     const stale = live.current.items.filter((i) => i.kind === "pointer" && !i.erasing && ids.has(i.target)).map((i) => ({ op: "pointer" as const, id: i.id, target: null }));
     if (beats[0]) beats[0] = [...stale, ...beats[0]];
-    player.current?.insertNext(beats);
+    const silent = op.quiet || quiet.current; // animation only: drop the narration, keep every step
+    player.current?.insertNext(silent ? beats.map((b) => b.filter((x) => typeof x !== "string")) : beats, true);
   }
 
   /** The tutor asked you something ("what would in-order print?"): it stops after the question and waits. */
@@ -346,11 +356,13 @@ export default function App() {
     const playing = p?.state === "playing";
     talk.current.pausedByMic = playing;
     if (playing) p?.pause();
+    p?.hold(); // a reply that lands while you're talking waits until you're done
     setHeard("recording");
     await listener.current?.start();
     if (!listener.current?.active) { // mic refused
       talk.current.on = false;
       setHeard(null);
+      p?.release();
     }
   }
 
@@ -374,6 +386,7 @@ export default function App() {
       if (talk.current.pausedByMic) p?.play(); // said nothing: carry on, but only if *we* paused it
     }
     talk.current.pausedByMic = false;
+    p?.release(); // after handling it: an interruption replaces whatever arrived meanwhile
   }
 
   // button: press starts; release sends — unless it was a quick click, then it stays on until the next click
@@ -404,6 +417,7 @@ export default function App() {
   function scripted(lesson = linkedListLesson, name = "linked lists") {
     timing.cancelTurn();
     pre.current.set(null);
+    quiet.current = false;
     unlockAudio();
     setError(null);
     send({ type: "cancel" });

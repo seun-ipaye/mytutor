@@ -32,6 +32,8 @@ export class LessonPlayer {
   private epoch = 0; // bumps only on restart/load — queued drawings survive a pause
   private held: CompiledBeat[] | null = null; // the rest of the lesson, parked during an interruption
   private asked = new WeakSet<CompiledBeat>(); // question beats that already stopped for an answer
+  private sortSteps = new WeakSet<CompiledBeat>(); // beats inserted by the sorting engine (can be silenced)
+  private holding = false; // the student is talking: beats that arrive wait until they're done
 
   constructor(
     private onOp: (op: Op) => void,
@@ -59,10 +61,24 @@ export class LessonPlayer {
     this.beats.push(beat);
     const i = this.beats.length - 1;
     if (i === this.beat + 1) prepare(this.beats[i].text).catch(() => {});
-    if (this.status === "waiting") {
+    if (this.status === "waiting" && !this.holding) {
       this.status = "playing";
       this.speakFrom(this.beat, this.char);
     } else this.emit();
+  }
+
+  /** The student started talking: nothing new starts (no drawing, no voice) until release(). */
+  hold() {
+    this.holding = true;
+  }
+
+  /** The student finished talking: if beats arrived meanwhile, start them now. */
+  release() {
+    this.holding = false;
+    if (this.status === "waiting" && this.beats[this.beat]) {
+      this.status = "playing";
+      this.speakFrom(this.beat, this.char);
+    }
   }
 
   /** The stream has ended — no more beats coming. */
@@ -171,10 +187,33 @@ export class LessonPlayer {
   }
 
   /** Play these beats right after the current one (the sorting engine's steps), before the rest of the lesson. */
-  insertNext(beats: Beat[]) {
-    const at = this.beat + 1;
-    this.beats.splice(at, 0, ...beats.map(compile));
+  insertNext(beats: Beat[], sort = false) {
+    const at = this.beat + 1, compiled = beats.map(compile);
+    if (sort) compiled.forEach((b) => this.sortSteps.add(b));
+    this.beats.splice(at, 0, ...compiled);
     if (this.beats[at]) prepare(this.beats[at].text).catch(() => {});
+    this.emit();
+  }
+
+  /** Is a sort playing right now, or still to come? */
+  get sorting() {
+    return this.beats.slice(this.beat).some((b) => this.sortSteps.has(b));
+  }
+
+  /** "Don't talk, just show it": the sort's steps lose their narration and play as animation only. */
+  silenceSorts() {
+    for (let i = this.beat; i < this.beats.length; i++) {
+      const b = this.beats[i];
+      if (!this.sortSteps.has(b)) continue;
+      const quiet = { text: "", cues: b.cues.map((c) => ({ at: 0, op: c.op })) };
+      this.sortSteps.add(quiet);
+      if (i === this.beat) { // mid-step: keep what already fired, the rest fires at once
+        quiet.cues = b.cues.filter((_, k) => !this.fired.has(k)).map((c) => ({ at: 0, op: c.op }));
+        this.fired.clear();
+        this.char = 0;
+      }
+      this.beats[i] = quiet;
+    }
     this.emit();
   }
 
@@ -271,7 +310,7 @@ export class LessonPlayer {
       return this.emit();
     }
     // let the drawing catch up, plus a small breath between beats
-    const wait = Math.max(0, this.busyUntil - performance.now()) + 250;
+    const wait = Math.max(0, this.busyUntil - performance.now()) + (beat.text.trim() ? 250 : 700); // silent step: a moment to see it
     setTimeout(() => gen === this.gen && this.speakFrom(this.beat + 1, 0), wait);
   }
 

@@ -40,7 +40,7 @@ export type Op =
   | { op: "clear" }
   | { op: "clear_ink" } // the student's sketch: handled by App, the scene doesn't change
   | { op: "ask"; expect?: string }
-  | { op: "sort"; in: string; algo: string; code?: boolean }; // run a sorting algorithm on an array, step by step (lesson/sorts.ts) // the tutor asked a question: the player stops after this beat, App waits for the answer
+  | { op: "sort"; in: string; algo: string; code?: boolean; quiet?: boolean }; // run a sorting algorithm on an array, step by step (lesson/sorts.ts) // the tutor asked a question: the player stops after this beat, App waits for the answer
 
 /** Pre-kit ops (commit 3–7, scripted lesson) — normalized into the ops above. */
 export type LegacyOp =

@@ -65,7 +65,7 @@ class Erase(_Op):
 class Clear(_Op):
     op: Literal["clear"]
 class Sort(_Op):  # the browser runs this sorting algorithm on the array, step by step, with its own narration
-    op: Literal["sort"]; algo: str; code: Optional[bool] = None
+    op: Literal["sort"]; algo: str; code: Optional[bool] = None; quiet: Optional[bool] = None
     in_: str = Field(alias="in")
 class Ask(_Op):  # the tutor asked the student a question: the player stops here and waits for the answer
     op: Literal["ask"]; expect: str = ""
