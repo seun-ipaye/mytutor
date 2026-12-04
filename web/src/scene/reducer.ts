@@ -134,7 +134,7 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
 
     case "pointer":
       if (!op.target) return { ...scene, items: eraseCascade(scene.items, op.id) };
-      return { ...scene, items: upsert(scene.items, { kind: "pointer", id: op.id, target: op.target, name: op.name ?? op.id }) };
+      return { ...scene, items: upsert(scene.items, { kind: "pointer", id: op.id, target: op.target, name: op.name ?? op.id.replace(/^[qkr]_/, "") }) }; // "q_j" (an interruption's id) is written as "j"
 
     case "link":
       return { ...scene, items: upsert(scene.items, { kind: "arrow", id: op.id, from: op.from, to: op.to }) };

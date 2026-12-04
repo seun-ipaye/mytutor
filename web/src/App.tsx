@@ -471,16 +471,25 @@ export default function App() {
           <button onClick={toggle} disabled={head.total === 0 && head.status !== "waiting"}>{label}</button>
           <button onClick={() => p?.restart()} disabled={!head.total}>Restart</button>
           <button onClick={newTopic} disabled={!head.total}>New topic</button>
-          <button onClick={() => scripted()} title="Hand-written lesson — demo fallback">Scripted</button>
-          <button onClick={() => scripted(kitsDemo, "binary search and stacks")} title="Array + pointers + stack, no model calls">Kits demo</button>
-          <button onClick={() => scripted(treeDemo, "binary search trees")} title="Tree + code panel, no model calls">Tree demo</button>
-          <button onClick={() => scripted(graphDemo, "graphs and breadth-first search")} title="Graph + queue, no model calls">Graph demo</button>
-          <button onClick={() => scripted(tablesDemo, "queues, hash tables and grids")} title="Queue, hash table, grid, no model calls">Tables demo</button>
-          <button onClick={sortsDemo} title={`Every sorting algorithm, one per click (next: ${NAMES[ALGOS[nextSort.current % ALGOS.length]]}), no model calls`}>Sorts demo</button>
-          <button onClick={() => scripted(moreDemo, "heaps, variables, tries, intervals and big O")} title="Heap, variables, doubly list, trie, intervals, chart">More demo</button>
-          <span className="beat">{head.total ? `beat ${Math.min(head.beat + 1, head.total)}/${head.total}` : ""}</span>
-          {engine && <span className={`status ${engine === "elevenlabs" ? "open" : ""}`}>{engine}</span>}
-          <span className={`status ${status}`}>{status}</span>
+          {DEV && (<>
+            <button onClick={() => scripted()} title="Hand-written lesson — demo fallback">Scripted</button>
+            <button onClick={() => scripted(kitsDemo, "binary search and stacks")} title="Array + pointers + stack, no model calls">Kits demo</button>
+            <button onClick={() => scripted(treeDemo, "binary search trees")} title="Tree + code panel, no model calls">Tree demo</button>
+            <button onClick={() => scripted(graphDemo, "graphs and breadth-first search")} title="Graph + queue, no model calls">Graph demo</button>
+            <button onClick={() => scripted(tablesDemo, "queues, hash tables and grids")} title="Queue, hash table, grid, no model calls">Tables demo</button>
+            <button onClick={sortsDemo} title={`Every sorting algorithm, one per click (next: ${NAMES[ALGOS[nextSort.current % ALGOS.length]]}), no model calls`}>Sorts demo</button>
+            <button onClick={() => scripted(moreDemo, "heaps, variables, tries, intervals and big O")} title="Heap, variables, doubly list, trie, intervals, chart">More demo</button>
+            <span className="beat">{head.total ? `beat ${Math.min(head.beat + 1, head.total)}/${head.total}` : ""}</span>
+            {engine && <span className={`status ${engine === "elevenlabs" ? "open" : ""}`}>{engine}</span>}
+          </>)}
+          {status !== "open" && <span className={`status ${status}`}>{status}</span>}
+          <div className="ink-tools">
+            <button className={tool === "pen" ? "on" : ""} title="Pen (D)" onClick={() => pickTool("pen")}>✏️</button>
+            <button className={tool === "eraser" ? "on" : ""} title="Eraser (E)" onClick={() => pickTool("eraser")}>🧽</button>
+            <button title="Clear my ink" disabled={!ink.length} onClick={() => setInk([])}>✕</button>
+            <button className="ink-ask" title={yourTurn ? "Send your drawing as your answer" : "Ask the tutor about your drawing"} disabled={!ink.length || status !== "open"}
+              onClick={() => { setTool(null); pausedByInk.current = false; handle(yourTurn ? "Here's my answer, I drew it on the board." : "Look at what I drew. What do you think?"); }}>{yourTurn ? "Send my answer" : "Ask about it"}</button>
+          </div>
         </div>
       </header>
       {error && <div className="error">{error}</div>}
@@ -496,13 +505,6 @@ export default function App() {
           </>
         )}
         <Ink size={boardSize} tool={tool} fading={inkFading} strokes={ink} onChange={setInk} onStart={inkStart} />
-        <div className="ink-tools">
-          <button className={tool === "pen" ? "on" : ""} title="Pen (D)" onClick={() => pickTool("pen")}>✏️</button>
-          <button className={tool === "eraser" ? "on" : ""} title="Eraser (E)" onClick={() => pickTool("eraser")}>🧽</button>
-          <button title="Clear my ink" disabled={!ink.length} onClick={() => setInk([])}>✕</button>
-          <button className="ink-ask" title={yourTurn ? "Send your drawing as your answer" : "Ask the tutor about your drawing"} disabled={!ink.length || status !== "open"}
-            onClick={() => { setTool(null); pausedByInk.current = false; handle(yourTurn ? "Here's my answer, I drew it on the board." : "Look at what I drew. What do you think?"); }}>{yourTurn ? "Send my answer" : "Ask about it"}</button>
-        </div>
         <Caption p={head} />
         {yourTurn && (
           <div className="your-turn">
