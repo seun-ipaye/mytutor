@@ -7,7 +7,7 @@ export type Point = { x: number; y: number };
 export type Box = { x: number; y: number; w: number; h: number };
 
 /** Structure kits. Each has its own layout + look; all share the same ops. */
-export type Kind = "list" | "array" | "stack" | "tree" | "code" | "graph" | "queue" | "hash" | "grid" | "heap" | "vars" | "intervals" | "chart";
+export type Kind = "list" | "array" | "stack" | "tree" | "code" | "graph" | "queue" | "hash" | "grid" | "heap" | "vars" | "intervals" | "chart" | "splits";
 
 export type Op =
   | { op: "new"; id: string; kind: Kind; title?: string; directed?: boolean; // directed: graph edges get arrowheads
@@ -18,7 +18,8 @@ export type Op =
   | { op: "add"; in: string; id: string; label: string; at?: number; parent?: string; side?: "left" | "right"; bucket?: number;
       name?: string; // vars: the variable's name (label is its value)
       via?: string; end?: boolean; // tree (trie): letter on the edge from the parent; end = end-of-word node
-      from?: number; to?: number } // intervals: the bar's span
+      from?: number; to?: number // intervals: the bar's span
+      row?: number; col?: number; chunk?: number } // splits (merge sort): which row, which slot, which chunk in that row
   // default: end (stack: push, queue: enqueue, heap: next slot); tree: parent/side; hash: bucket; chart: label = "n log n" etc.
   | { op: "fill"; in: string; r: number; c: number; label: string } // grid cell (row, col, 0-based); its id is "<grid>[r][c]"
   | { op: "code"; id: string; lines: string[]; title?: string } // pseudocode panel (creates or replaces)
@@ -38,7 +39,8 @@ export type Op =
   | { op: "erase"; id: string }
   | { op: "clear" }
   | { op: "clear_ink" } // the student's sketch: handled by App, the scene doesn't change
-  | { op: "ask"; expect?: string }; // the tutor asked a question: the player stops after this beat, App waits for the answer
+  | { op: "ask"; expect?: string }
+  | { op: "sort"; in: string; algo: string; code?: boolean }; // run a sorting algorithm on an array, step by step (lesson/sorts.ts) // the tutor asked a question: the player stops after this beat, App waits for the answer
 
 /** Pre-kit ops (commit 3–7, scripted lesson) — normalized into the ops above. */
 export type LegacyOp =

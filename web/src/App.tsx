@@ -20,6 +20,7 @@ import * as timing from "./dev/timing";
 import { matchTopic } from "./lesson/topics";
 import { Predraw } from "./lesson/predraw";
 import { readReply, topicName } from "./lesson/goBack";
+import { ALGOS, NAMES, algoOf, sortBeats } from "./lesson/sorts";
 import type { CompiledBeat } from "./lesson/types";
 import { Timings } from "./dev/Timings";
 
@@ -155,6 +156,7 @@ export default function App() {
       (op) => {
         if (op.op === "clear_ink") return clearInk(); // the tutor has redrawn the student's sketch properly
         if (op.op === "ask") return askedYou(op.expect ?? ""); // the tutor asked a question: your turn
+        if (op.op === "sort") return runSort(op); // the sorting engine plays the algorithm step by step
         timing.markAfter("ink", "beat");
         setScene(step(live.current, op));
       },
@@ -265,6 +267,22 @@ export default function App() {
     else ask(q);
   }
 
+  /** {"op":"sort"}: run the real algorithm on the array as it is now, and play its steps next (lesson/sorts.ts). */
+  function runSort(op: { in: string; algo: string; code?: boolean }) {
+    const s = live.current.structs.find((x) => x.id === op.in), algo = algoOf(op.algo);
+    if (!s || !algo) return;
+    const cells = s.elems.map((id) => {
+      const it = live.current.items.find((i) => i.id === id);
+      return { id, label: it && it.kind === "elem" ? it.label : "" };
+    });
+    const beats = sortBeats(algo, s.id, cells, op.code !== false);
+    // the engine owns the array now: the lesson's own pointers on it (i, j...) go, so they don't contradict the steps
+    const ids = new Set(s.elems);
+    const stale = live.current.items.filter((i) => i.kind === "pointer" && !i.erasing && ids.has(i.target)).map((i) => ({ op: "pointer" as const, id: i.id, target: null }));
+    if (beats[0]) beats[0] = [...stale, ...beats[0]];
+    player.current?.insertNext(beats);
+  }
+
   /** The tutor asked you something ("what would in-order print?"): it stops after the question and waits. */
   const quiz = useRef<{ question: string; expect: string } | null>(null);
   const [yourTurn, setYourTurn] = useState(false);
@@ -370,6 +388,19 @@ export default function App() {
     else stopTalking();
   }
 
+  /** Sorts demo: each click shows the next algorithm on the same unsorted array (no model calls). */
+  const nextSort = useRef(0);
+  function sortsDemo() {
+    const algo = ALGOS[nextSort.current++ % ALGOS.length];
+    const vals = algo === "counting" ? ["3", "1", "4", "1", "5", "2"] : ["28", "4", "3", "29", "8", "25"];
+    const name = NAMES[algo];
+    scripted([
+      [{ op: "write", id: "title", text: name[0].toUpperCase() + name.slice(1), at: "title" }, { op: "new", id: "A", kind: "array", title: "nums" },
+        ...vals.map((label, i) => ({ op: "add" as const, in: "A", id: `a${i}`, label })), `Here's ${name}, step by step.`],
+      ["Watch the numbers move.", { op: "sort", in: "A", algo }],
+    ], name);
+  }
+
   function scripted(lesson = linkedListLesson, name = "linked lists") {
     timing.cancelTurn();
     pre.current.set(null);
@@ -431,6 +462,7 @@ export default function App() {
           <button onClick={() => scripted(treeDemo, "binary search trees")} title="Tree + code panel, no model calls">Tree demo</button>
           <button onClick={() => scripted(graphDemo, "graphs and breadth-first search")} title="Graph + queue, no model calls">Graph demo</button>
           <button onClick={() => scripted(tablesDemo, "queues, hash tables and grids")} title="Queue, hash table, grid, no model calls">Tables demo</button>
+          <button onClick={sortsDemo} title={`Every sorting algorithm, one per click (next: ${NAMES[ALGOS[nextSort.current % ALGOS.length]]}), no model calls`}>Sorts demo</button>
           <button onClick={() => scripted(moreDemo, "heaps, variables, tries, intervals and big O")} title="Heap, variables, doubly list, trie, intervals, chart">More demo</button>
           <span className="beat">{head.total ? `beat ${Math.min(head.beat + 1, head.total)}/${head.total}` : ""}</span>
           {engine && <span className={`status ${engine === "elevenlabs" ? "open" : ""}`}>{engine}</span>}

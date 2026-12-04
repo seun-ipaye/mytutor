@@ -15,7 +15,10 @@ export const ELEM: Record<Kind, { w: number; h: number }> = {
   vars: { w: 260, h: 44 },
   intervals: { w: 0, h: 26 }, // width = the span
   chart: { w: 420, h: 260 }, // every curve shares the whole plot area
+  splits: { w: 46, h: 40 }, // merge sort's split/merge rows (SPLITS)
 };
+/** Merge sort's picture: one row per split level, then one per merge level; chunks in a row sit apart by gap. */
+export const SPLITS = { row: 64, gap: 24, pad: 5 }; // row leaves room under each cell for a small L/R pointer
 export const HEAP = { dy: 84, cell: 52, gapToArray: 40 };
 export const IV = { axisW: 520, left: 20, row: 40 };
 export const CHART = { left: 56, n: 10, yMax: 40 };
@@ -36,7 +39,7 @@ const STACK_LEFT = 80; // room for "top →"
 /** list / array / stack only — tree, code and graph are laid out in layout.ts (they need more than a count). */
 export function structSize(kind: Kind, n: number): { w: number; h: number } {
   switch (kind) {
-    case "tree": case "code": case "graph": case "hash": case "grid": case "heap": case "vars": case "intervals": case "chart": return { w: 0, h: 0 };
+    case "tree": case "code": case "graph": case "hash": case "grid": case "heap": case "vars": case "intervals": case "chart": case "splits": return { w: 0, h: 0 };
     case "list": return { w: n * listSlot(n) + NULL_BOX.w + 20, h: TOP_PAD + ELEM.list.h + 60 };
     case "array": return { w: Math.max(n, 1) * ELEM.array.w + 20, h: TOP_PAD + ELEM.array.h + 30 + 80 };
     case "stack": return { w: STACK_LEFT + ELEM.stack.w + 140, h: TOP_PAD + stackCap(n) * STACK_STEP + 24 };
@@ -47,7 +50,7 @@ export function structSize(kind: Kind, n: number): { w: number; h: number } {
 export function elemBox(kind: Kind, i: number, n: number, o: Point): Box {
   const { w, h } = ELEM[kind];
   switch (kind) {
-    case "tree": case "code": case "graph": case "hash": case "grid": case "heap": case "vars": case "intervals": case "chart": return { x: o.x, y: o.y, w, h };
+    case "tree": case "code": case "graph": case "hash": case "grid": case "heap": case "vars": case "intervals": case "chart": case "splits": return { x: o.x, y: o.y, w, h };
     case "list": return { x: o.x + i * listSlot(n), y: o.y + TOP_PAD, w, h };
     case "array": return { x: o.x + i * w, y: o.y + TOP_PAD, w, h };
     case "queue": return { x: o.x + QUEUE.left + i * w, y: o.y + TOP_PAD + 8, w, h };

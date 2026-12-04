@@ -170,6 +170,14 @@ export class LessonPlayer {
     this.finish();
   }
 
+  /** Play these beats right after the current one (the sorting engine's steps), before the rest of the lesson. */
+  insertNext(beats: Beat[]) {
+    const at = this.beat + 1;
+    this.beats.splice(at, 0, ...beats.map(compile));
+    if (this.beats[at]) prepare(this.beats[at].text).catch(() => {});
+    this.emit();
+  }
+
   /** Throw away the parked lesson — a new direction is streaming in. */
   dropHeld() {
     this.held = null;

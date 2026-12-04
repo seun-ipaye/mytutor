@@ -1,4 +1,4 @@
-import { CHART, CODE, ELEM, elemBox, GRID, HASH, HEAP, IV, MAX_ROW_W, nullBox, structSize, TOP_PAD, TREE } from "./kits";
+import { CHART, CODE, ELEM, elemBox, GRID, HASH, HEAP, IV, MAX_ROW_W, nullBox, SPLITS, structSize, TOP_PAD, TREE } from "./kits";
 import type { Box, EdgeItem, ElemItem, Kind, Scene, Struct } from "./types";
 
 const MARGIN_X = 90;
@@ -38,7 +38,7 @@ function layoutInner(scene: Scene): Layout {
     : s.kind === "graph" ? graphRel(s, edges.filter((e) => e.struct === s.id))
     : s.kind === "hash" ? hashRel(s, elems) : s.kind === "grid" ? gridRel(s, elems)
     : s.kind === "heap" ? heapRel(s) : s.kind === "vars" ? varsRel(s) : s.kind === "intervals" ? intervalsRel(s, elems)
-    : s.kind === "chart" ? chartRel(s) : kitRel(s);
+    : s.kind === "chart" ? chartRel(s) : s.kind === "splits" ? splitsRel(s, elems) : kitRel(s);
   const place = (s: Struct, rel: Rel, px: number, py: number) => {
     for (const [id, b] of rel.boxes) boxes.set(id, { ...b, x: b.x + px, y: b.y + py });
     for (const id of s.elems) kindOf.set(id, s.kind);
@@ -339,6 +339,20 @@ function hashRel(s: Struct, elems: Map<string, ElemItem>): Rel {
     right = Math.max(right, ends[b]);
   }
   return { size: { w: Math.max(right, 360), h: TOP_PAD + n * step + 30 }, boxes };
+}
+
+/** Merge sort's rows: each cell sits at (row, slot), pushed right by a gap for every chunk before it in its row. */
+function splitsRel(s: Struct, elems: Map<string, ElemItem>): Rel {
+  const { w, h } = ELEM.splits, boxes = new Map<string, Box>();
+  let cols = 1, rows = 1, gaps = 0;
+  for (const id of s.elems) {
+    const e = elems.get(id);
+    if (!e?.cell) continue;
+    const [r, c] = e.cell, k = e.bucket ?? 0;
+    boxes.set(id, { x: c * (w + SPLITS.pad) + k * SPLITS.gap, y: TOP_PAD + r * SPLITS.row, w, h });
+    cols = Math.max(cols, c + 1); rows = Math.max(rows, r + 1); gaps = Math.max(gaps, k);
+  }
+  return { size: { w: cols * (w + SPLITS.pad) + gaps * SPLITS.gap + 30, h: TOP_PAD + rows * SPLITS.row + 20 }, boxes };
 }
 
 /**

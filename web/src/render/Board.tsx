@@ -65,6 +65,10 @@ export function Board({ scene }: { scene: Scene }) {
             const b = boxOf(it.target), kind = L.kindOf.get(it.target);
             if (!b) return null;
             const [k, m] = pointerSlot.get(it.id) ?? [0, 1];
+            if (kind === "splits") { // merge rows sit close: a small arrow up into the cell, name beside it
+              const at = { x: b.x + b.w / 2 + (k - (m - 1) / 2) * 12, y: b.y + b.h + 1 };
+              return <Placed key={it.id} at={at} className={cls}><PointerMark name={it.name} side="small" id={it.id} /></Placed>;
+            }
             const at: Point = kind === "stack"
               ? { x: b.x + b.w + 14, y: b.y + b.h / 2 + (k - (m - 1) / 2) * 20 }
               : { x: b.x + b.w / 2 + (k - (m - 1) / 2) * 30, y: b.y + b.h + (kind === "array" ? 34 : 14) };
@@ -127,6 +131,7 @@ function StructFrame({ s, at, boxes, settle, elems }: {
     );
   }
 
+  if (s.kind === "splits") return <g>{title}</g>; // merge sort rows: just cells, no frame
   if (s.kind === "graph") return <g>{title}</g>; // edges are items, drawn with the vertices
 
   if (s.kind === "heap") {
@@ -455,10 +460,11 @@ function NullBox({ id }: { id: string }) {
 }
 
 /** A named marker (i, j, curr…) — an arrow pointing at its element plus the name. Slides when retargeted. */
-function PointerMark({ name, side, id }: { name: string; side: "below" | "right"; id: string }) {
+function PointerMark({ name, side, id }: { name: string; side: "below" | "right" | "small"; id: string }) {
   const rand = rng(`ptr:${id}`);
   const [from, to, tx, ty, anchor] = side === "below"
     ? [{ x: 0, y: 34 }, { x: 0, y: 4 }, 0, 50, "middle" as const]
+    : side === "small" ? [{ x: 0, y: 20 }, { x: 0, y: 2 }, 5, 14, "start" as const]
     : [{ x: 34, y: 0 }, { x: 4, y: 0 }, 40, 0, "start" as const];
   const [shaft, h1, h2] = arrow(from, to, rand);
   return (
@@ -466,7 +472,7 @@ function PointerMark({ name, side, id }: { name: string; side: "below" | "right"
       <Stroke points={shaft} duration={220} size={3} color="var(--pointer)" />
       <Stroke points={h1} delay={220} duration={70} size={3} color="var(--pointer)" />
       <Stroke points={h2} delay={290} duration={70} size={3} color="var(--pointer)" />
-      <Handwriting x={tx} y={ty} text={name} size={26} anchor={anchor} delay={250} color="var(--pointer)" />
+      <Handwriting x={tx} y={ty} text={name} size={side === "small" ? 18 : 26} anchor={anchor} delay={250} color="var(--pointer)" />
     </g>
   );
 }

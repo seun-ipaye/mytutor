@@ -30,6 +30,7 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
       return emptyScene;
     case "clear_ink":
     case "ask":
+    case "sort":
       return scene;
 
     case "new":
@@ -58,6 +59,7 @@ export function apply(prev: Scene, raw: AnyOp): Scene {
         ...(s.kind === "tree" && op.end ? { end: true } : {}),
         ...(s.kind === "vars" ? { name: op.name ?? op.id } : {}),
         ...(s.kind === "intervals" ? { span: [Number(op.from ?? 0), Number(op.to ?? op.from ?? 0)] as [number, number] } : {}),
+        ...(s.kind === "splits" ? { cell: [op.row ?? 0, op.col ?? 0] as [number, number], bucket: op.chunk ?? 0 } : {}),
       };
       return { structs, items: upsert(scene.items, { kind: "elem", id: op.id, label: String(op.label), struct: s.id, bornAt: performance.now(), ...tree, ...extra }) };
     }
@@ -194,7 +196,7 @@ export function drawDuration(raw: AnyOp): number {
     case "new": return 450;
     case "code": return 300 + op.lines.length * 140;
     case "line": return 400;
-    case "add": return 950;
+    case "add": return op.row !== undefined ? 420 : 950; // merge sort's rows fill in quicker
     case "remove": case "dequeue": return 900;
     case "fill": return 450;
     case "set": return 650;
@@ -207,6 +209,6 @@ export function drawDuration(raw: AnyOp): number {
     case "label": case "write": return 250 + op.text.length * 45;
     case "highlight": return 700;
     case "erase": return 450;
-    case "clear": case "clear_ink": case "ask": return 0;
+    case "clear": case "clear_ink": case "ask": case "sort": return 0;
   }
 }

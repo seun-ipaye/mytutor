@@ -64,6 +64,9 @@ class Erase(_Op):
     op: Literal["erase"]; id: str
 class Clear(_Op):
     op: Literal["clear"]
+class Sort(_Op):  # the browser runs this sorting algorithm on the array, step by step, with its own narration
+    op: Literal["sort"]; algo: str; code: Optional[bool] = None
+    in_: str = Field(alias="in")
 class Ask(_Op):  # the tutor asked the student a question: the player stops here and waits for the answer
     op: Literal["ask"]; expect: str = ""
 class ClearInk(_Op):  # wipe the student's blue sketch (after the tutor has redrawn it properly)
@@ -76,7 +79,7 @@ class Insert(_Op):
 
 
 Op = Annotated[
-    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ClearInk, Ask, ListNew, Insert],
+    Union[New, Add, Fill, Dequeue, Code, Line, Remove, Set, Swap, Reverse, Pointer, Link, Edge, Visit, Label, Highlight, Write, Erase, Clear, ClearInk, Ask, Sort, ListNew, Insert],
     Field(discriminator="op"),
 ]
 _op = TypeAdapter(Op)
