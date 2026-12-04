@@ -4,6 +4,7 @@ import { entryW, layout } from "../scene/layout";
 import { ELEM_DRAW_MS, SLIDE_MS, type Box, type ElemItem, type Item, type Kind, type Point, type Scene, type Struct } from "../scene/types";
 import { arrow, box, line, loop, rng } from "./sketch";
 import { Stroke } from "./Stroke";
+import { write } from "./hand";
 
 export function Board({ scene }: { scene: Scene }) {
   const L = useMemo(() => layout(scene), [scene]);
@@ -518,11 +519,35 @@ function edgePoint(b: Box, p: Point): Point {
 function Handwriting({ x, y, text, size, delay = 0, anchor = "middle", muted, color, className = "" }: {
   x: number; y: number; text: string; size: number; delay?: number; anchor?: "start" | "middle" | "end"; muted?: boolean; color?: string; className?: string;
 }) {
+  const fill = color ?? (muted ? "#8a8478" : "var(--ink)");
+  // your handwriting (render/hand.ts), drawn stroke by stroke; code panels keep the font so code stays readable
+  const w = useMemo(() => (className.includes("code") ? null : write(text, x, y, size, anchor, rng(`hand:${text}:${x}:${y}`))),
+    [text, x, y, size, anchor, className]);
+  if (!w) {
+    return (
+      <text x={x} y={y} fontSize={size} textAnchor={anchor} dominantBaseline="central" className={`hand write-in ${muted ? "muted" : ""} ${className}`}
+        style={{ animationDelay: `${delay}ms`, animationDuration: `${200 + text.length * 45}ms`, ...(color ? { fill: color } : {}) }}>
+        {text}
+      </text>
+    );
+  }
+  // the whole word takes as long as it used to; each stroke gets its share by length, written in order
+  const total = 200 + text.length * 45;
+  const lens = w.strokes.map((st) => st.reduce((n, p, i) => (i ? n + Math.hypot(p.x - st[i - 1].x, p.y - st[i - 1].y) : 0), 0) + 4);
+  const sum = lens.reduce((a, b) => a + b, 0) || 1;
+  let t = delay;
+  const pen = Math.max(1.6, size * 0.085);
   return (
-    <text x={x} y={y} fontSize={size} textAnchor={anchor} dominantBaseline="central" className={`hand write-in ${muted ? "muted" : ""} ${className}`}
-      style={{ animationDelay: `${delay}ms`, animationDuration: `${200 + text.length * 45}ms`, ...(color ? { fill: color } : {}) }}>
-      {text}
-    </text>
+    <g className={className}>
+      {w.strokes.map((st, i) => {
+        const d = Math.max(30, (lens[i] / sum) * total), at = t;
+        t += d;
+        return <Stroke key={i} points={st} delay={at} duration={d} size={pen} color={fill} />;
+      })}
+      {w.fallback.map((f, i) => (
+        <text key={`f${i}`} x={f.x} y={f.y} fontSize={f.size} dominantBaseline="central" className="hand" style={{ fill }}>{f.c}</text>
+      ))}
+    </g>
   );
 }
 
